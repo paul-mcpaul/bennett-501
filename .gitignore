@@ -4,3 +4,4 @@ dist/
 .env*
 .amplify/
 amplify_outputs.json
+voice.log

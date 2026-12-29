@@ -121,3 +121,21 @@ footer i { font: 700 1.15rem/24px var(--num); }
   .n3 small, .n4 small, .n5 small, .n6 small { display: none; }
   .n3 strong, .n4 strong { font-size: 2rem; } .n5 strong, .n6 strong { font-size: 1.5rem; }
 }
+
+/* Microphone open: a green frame and strip, readable from the oche */
+.play::after { content: ""; position: fixed; inset: 0; pointer-events: none; border: 0 solid var(--bright); transition: border-width .12s; }
+.play.open::after { border-width: 5px; }
+.play.hearing::after { border-width: 8px; }
+.entry { border-radius: 10px; }
+.open .entry { background: var(--bright); }
+.open .entry .status, .open .entry output { color: var(--ink); font-weight: 700; }
+.open .entry .none { color: #14110f55; }
+.open .slots span { border-color: #14110f88; } .open .slots .in { color: var(--cream); }
+.shut .entry { background: var(--panel); }
+.bars { display: none; align-items: center; gap: 3px; height: 26px; flex: none; }
+.open .bars { display: flex; }
+.bars i { width: 4px; height: 6px; border-radius: 2px; background: var(--ink); }
+.hearing .bars i { height: 24px; animation: bar .5s infinite alternate ease-in-out; }
+.hearing .bars i:nth-child(2n) { animation-delay: -.25s; } .hearing .bars i:nth-child(3n) { animation-delay: -.4s; }
+@keyframes bar { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { .hearing .bars i { animation: none; } }

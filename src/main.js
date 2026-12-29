@@ -1,6 +1,6 @@
 import { average, checkout, dartLabel, dartValue, replay, scoreVisit } from './engine.js';
 import { parseAlternatives, parseDartCount } from './voice-parse.js';
-import { createListener, hush, say, voiceProblem } from './voice.js';
+import { bing, createListener, hush, readyBing, say, voiceProblem } from './voice.js';
 import { store } from './store.js';
 
 const app = document.getElementById('app');
@@ -30,6 +30,7 @@ const listener = createListener({
   onHeard: (texts) => { interim = ''; heard(texts); },
   onInterim: (text) => { interim = text; paintVoice(); },
   onChange: () => { if (!listener.live) interim = ''; paintVoice(); },
+  onClose: bing,
   onError: (text) => { notice = { text, tone: 'bad' }; render(); },
 });
 
@@ -170,6 +171,7 @@ function toggleMic() {
   const problem = voiceProblem();
   if (problem) { notice = { text: problem, tone: 'bad' }; return render(); }
   notice = null;
+  readyBing();
   render();
   hush(listener);
   listener.start();
@@ -329,13 +331,15 @@ function wonScreen() {
 function statusLine() {
   if (interim) return `<p class="status listening">${esc(interim)}…</p>`;
   if (notice) return `<p class="status ${notice.tone}">${esc(notice.text)}</p>`;
-  if (listener.on && !listener.live) return '<p class="status quiet">One moment…</p>';
+  if (listener.on && !listener.live) return '<p class="status quiet">Microphone closed. One moment…</p>';
   if (listener.on) return `<p class="status listening">Listening. Say “${prefs.mode === 'darts' ? 'treble twenty, five, one' : 'one forty'}”</p>`;
   return `<p class="status quiet">${esc(current().name)} to throw</p>`;
 }
 
+const micState = () => (listener.hearing ? 'open hearing' : listener.live ? 'open' : listener.on ? 'shut' : '');
+const BARS = '<span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>';
 const micClass = () => `mic ${listener.live ? 'on' : listener.on ? 'waiting' : ''}`;
-const micLabel = () => (listener.live ? 'Listening' : listener.on ? 'Wait…' : 'Speak score');
+const micLabel = () => (listener.hearing ? 'Hearing you' : listener.live ? 'Listening' : listener.on ? 'Mic closed, wait…' : 'Speak score');
 
 // The microphone comes and goes on its own, so it only touches its own parts:
 // redrawing every key could swallow a tap that's under way.
@@ -344,6 +348,7 @@ function paintVoice() {
   const mic = app.querySelector('.mic');
   if (!status || !mic || state.winner !== null) return;
   status.outerHTML = statusLine();
+  app.querySelector('.play').className = `play ${micState()}`;
   mic.className = micClass();
   mic.setAttribute('aria-pressed', listener.on);
   mic.querySelector('span').textContent = micLabel();
@@ -357,7 +362,7 @@ function playScreen() {
   const byDart = prefs.mode === 'darts';
 
   const pad = finishing !== null ? finishPad() : byDart ? dartPad() : totalPad();
-  return `<div class="play">
+  return `<div class="play ${micState()}">
     <header class="bar">
       <button class="icon" data-do="leave" aria-label="Leave match">${ICON.back}</button>
       <p>${config.start} · leg ${state.leg} · first to ${config.legsToWin}</p>
@@ -368,7 +373,7 @@ function playScreen() {
       <strong>${q.left - (i === state.turn ? soFar : 0)}</strong>
       <small>${[q.last !== null && state.players.length < 3 && `Last ${q.last}`, `Avg ${average(q).toFixed(1)}`].filter(Boolean).join(' · ')}</small></div>`).join('')}</div>
     <p class="route">${route ? route.map((d) => `<span>${dartLabel(d)}</span>`).join('') : ''}</p>
-    <div class="entry" aria-live="polite">${statusLine()}
+    <div class="entry" aria-live="polite">${BARS}${statusLine()}
       ${byDart ? `<div class="slots">${[0, 1, 2].map((i) => `<span class="${darts[i] ? 'in' : ''}">${darts[i] ? dartLabel(darts[i]) : ''}</span>`).join('')}</div>`
     : `<output class="${entry ? '' : 'none'}">${entry || '0'}</output>`}</div>
     ${pad}

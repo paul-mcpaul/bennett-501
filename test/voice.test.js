@@ -46,13 +46,14 @@ function setUp(name, caller) {
   mics = [];
   const heard = [];
   const errors = [];
+  const bings = [];
   const listener = createListener({
     onHeard: (texts) => { heard.push(texts[0]); if (caller) say('a score', listener); },
-    onInterim() {}, onChange() {}, onError: (e) => errors.push(e),
+    onClose: () => bings.push(1), onInterim() {}, onChange() {}, onError: (e) => errors.push(e),
   });
   listener.start();
   pass(200);
-  return { heard, errors, listener };
+  return { heard, errors, bings, listener };
 }
 
 for (const caller of [true, false]) {
@@ -85,4 +86,15 @@ test('switched off means off', () => {
   pass(10000);
   assert.ok(mics.every((m) => !m.live));
   assert.equal(listener.on, false);
+});
+
+test('bings once each time it closes, not when a quiet session is renewed', () => {
+  const { bings, listener } = setUp('', true);
+  pass(70000);
+  assert.equal(bings.length, 0);
+  assert.equal(listener.live, true);
+  speakTo('60'); pass(5000);
+  assert.equal(bings.length, 1);
+  listener.stop(); pass(3000);
+  assert.equal(bings.length, 2);
 });
