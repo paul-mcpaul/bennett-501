@@ -1,6 +1,5 @@
 // Microphone (speech recognition) and caller (spoken scores), using what's
-// built into the phone's browser. The two never run at once, or the app would
-// hear itself call a score and enter it again.
+// built into the phone's browser.
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
 // While testing with `npm run phone`, notes go to voice.log on the computer.
@@ -18,50 +17,32 @@ export const voiceProblem = () => {
   return null;
 };
 
-const START_LIMIT = 3000; // a start that hasn't taken by now never will
-const STOP_LIMIT = 1000;
-const SETTLE = 1800; // words left hanging this long are taken as finished
-const LAPSE = 1200; // a gap shorter than this isn't worth telling the player about
-const REFRESH = 20000; // a quiet session is renewed, in case it has died silently
+const START_LIMIT = 1500; // a start that hasn't taken by now never will
+const STOP_LIMIT = 2000; // how long to wait for the final words after letting go
+const TAIL = 250; // people let go a touch early, so catch the end of the word
+const LONGEST = 20000; // in case the phone never reports the finger lifting
 
 /**
- * Keeps the microphone open while it's switched on. Phones let a session lapse
- * after each phrase, and don't always say so, so every step has a time limit
- * and a stuck session is thrown away and replaced.
+ * Push to talk: listens from press() to release(), then hands over what was
+ * said. The words shown while speaking run behind ("40" on the way to "46"), so
+ * after letting go it waits for the phone's final answer. Phones don't always
+ * report starting or stopping, so each step has a time limit.
  */
-export function createListener({ onHeard, onInterim, onChange, onError, onClose = () => {} }) {
-  let wanted = false; // the player has the mic switched on
-  let paused = false; // the caller is speaking
+export function createListener({ onHeard, onInterim, onChange, onError, onClose }) {
+  let held = false; // the button is down
+  let awaiting = false; // let go, waiting for the final words
   let rec = null;
   let phase = 'idle'; // idle | starting | live | stopping
-  let pending = null; // words heard but not yet marked final
-  let delivered = false; // one phrase per session
-  let fails = 0;
+  let said = []; // finished phrases during this hold, each a list of guesses
+  let pending = null; // guesses for the phrase still being spoken
+  let hearing = false;
+  let opened = false; // the microphone opened during this hold
   let everLive = false;
-  let limit; // time limit on the current phase
-  let settle;
+  let fails = 0;
+  let limit;
   let retry;
-  let hearing = false; // someone is speaking right now
-  let told = true; // the player knows it's closed
-  let lapse;
-
-  // Tells the player the microphone has closed: at once when it's done with
-  // them, or after a moment if a lapsed session hasn't come straight back.
-  function closed() {
-    clearTimeout(lapse);
-    if (told) return;
-    told = true;
-    onClose();
-  }
-  function lapsed() {
-    clearTimeout(lapse);
-    if (!told) lapse = setTimeout(closed, LAPSE);
-  }
-  function setHearing(value) {
-    if (hearing === value) return;
-    hearing = value;
-    onChange();
-  }
+  let tail;
+  let longest;
 
   function enter(next, ms, onLimit) {
     phase = next;
@@ -77,51 +58,42 @@ export function createListener({ onHeard, onInterim, onChange, onError, onClose 
     mine.interimResults = true;
     mine.maxAlternatives = 5;
     mine.continuous = false;
-    const live = (f) => (e) => { if (rec === mine) f(e); };
-
     if (PHONE_TEST) {
-      for (const name of ['start', 'audiostart', 'soundstart', 'speechstart', 'speechend', 'soundend', 'audioend', 'nomatch', 'end']) {
+      for (const name of ['start', 'audiostart', 'speechstart', 'speechend', 'audioend', 'nomatch', 'end']) {
         mine.addEventListener(name, () => log('  phone:', name, rec === mine ? '' : '(old session)'));
       }
-      mine.addEventListener('result', (e) => {
-        const r = e.results[e.results.length - 1];
-        log('  phone: result', r.isFinal ? 'final' : 'interim', Array.from(r, (a) => a.transcript), `phase=${phase} delivered=${delivered}`);
-      });
     }
-    mine.onstart = live(() => {
+    const current = (f) => (e) => { if (rec === mine) f(e); };
+
+    mine.onstart = current(() => {
       if (phase !== 'starting') return;
       everLive = true;
-      told = false;
-      clearTimeout(lapse);
-      enter('live', REFRESH, () => { lapsed(); shut(); });
+      opened = true;
+      enter('live');
     });
-    mine.onspeechstart = live(() => { if (phase === 'live') setHearing(true); });
-    mine.onspeechend = live(() => setHearing(false));
-    mine.onresult = live((e) => {
-      if (delivered || (phase !== 'live' && phase !== 'starting')) return;
+    mine.onspeechstart = current(() => { if (held) { hearing = true; onChange(); } });
+    mine.onresult = current((e) => {
       const result = e.results[e.results.length - 1];
       const texts = Array.from(result, (alt) => alt.transcript.trim()).filter(Boolean);
-      if (!texts.length) return;
+      log('  phone: result', result.isFinal ? 'final' : 'interim', texts, `held=${held}`);
+      if (!texts.length || !(held || awaiting)) return;
       fails = 0;
-      pending = texts;
-      if (result.isFinal) return deliver();
-      clearTimeout(settle);
-      settle = setTimeout(deliver, SETTLE); // Safari sometimes never marks words final
       hearing = true;
-      onInterim(texts[0]);
+      pending = texts;
+      if (result.isFinal) keepPhrase();
+      onInterim(phrases()[0]);
+      if (result.isFinal && awaiting) complete();
     });
-    mine.onerror = live((e) => {
+    mine.onerror = current((e) => {
       log('  phone: error', e.error, e.message || '');
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
-        fail(everLive ? 'The phone switched the microphone off. Tap Speak score to carry on.'
+        fail(everLive ? 'The phone switched the microphone off. Hold the button to try again.'
           : 'The microphone is blocked. Allow it for this page in the browser settings. On iPhone, Dictation must be on too.');
       } else if (e.error === 'network') fail('Voice needs an internet connection on this phone.');
       else if (e.error !== 'no-speech' && e.error !== 'aborted') fails++;
     });
-    mine.onend = live(() => {
+    mine.onend = current(() => {
       if (phase === 'starting') fails++;
-      if (phase === 'live' && pending) deliver();
-      else if (phase === 'live') lapsed();
       ended();
     });
     return mine;
@@ -129,24 +101,14 @@ export function createListener({ onHeard, onInterim, onChange, onError, onClose 
 
   function open() {
     clearTimeout(retry);
-    if (!wanted || paused || phase !== 'idle') return;
-    if (fails >= 5) return fail('The microphone keeps stopping. Tap Speak score to try again.');
+    if (!held || phase !== 'idle') return;
+    if (fails >= 4) return fail("The microphone won't open. Let go and try again.");
     rec ??= make();
-    pending = null;
-    delivered = false;
     enter('starting', START_LIMIT, () => { log('start stalled'); fails++; discard(); });
     try { rec.start(); } catch (e) { log('start refused', e.message); fails++; discard(); }
   }
 
-  // Ends the session, then waits for the phone to confirm before reopening.
-  function shut() {
-    clearTimeout(settle);
-    if (phase !== 'starting' && phase !== 'live') return;
-    hearing = false;
-    enter('stopping', STOP_LIMIT, discard);
-    try { rec.abort(); } catch { discard(); }
-  }
-
+  // Gives up on this session and uses a fresh one next time.
   function discard() {
     const old = rec;
     rec = null;
@@ -154,44 +116,106 @@ export function createListener({ onHeard, onInterim, onChange, onError, onClose 
     ended();
   }
 
+  // A session is over: hand over the words, or carry on if the button is still down.
   function ended() {
-    clearTimeout(settle);
-    pending = null;
+    keepPhrase();
     hearing = false;
     enter('idle');
-    reopen(350 + fails * 300);
+    if (awaiting) complete();
+    else if (held) retry = setTimeout(open, 100 + fails * 250);
   }
 
-  function reopen(ms) {
-    clearTimeout(retry);
-    if (wanted && !paused) retry = setTimeout(open, ms);
-  }
-
-  function deliver() {
-    const texts = pending;
+  function keepPhrase() {
+    if (pending) said.push(pending);
     pending = null;
-    if (!texts || delivered) return;
-    delivered = true;
-    shut();
-    closed();
-    log('heard', texts);
-    if (wanted && !paused) onHeard(texts);
+  }
+  /** Everything said during this hold, with each guess for the last part. */
+  function phrases() {
+    const all = pending ? [...said, pending] : said;
+    if (!all.length) return [];
+    const before = all.slice(0, -1).map((guesses) => guesses[0]);
+    return all.at(-1).map((guess) => [...before, guess].join(' '));
   }
 
-  function fail(text) { stop(); onError(text); }
-  function start() { wanted = true; fails = 0; onChange(); open(); }
-  function stop() { wanted = false; clearTimeout(retry); shut(); closed(); onChange(); }
+  function closeMic() {
+    clearTimeout(tail);
+    if (!opened) return;
+    opened = false;
+    onClose();
+  }
+
+  function complete() {
+    if (!awaiting) return;
+    closeMic();
+    keepPhrase();
+    awaiting = false;
+    const texts = phrases();
+    said = [];
+    if (phase === 'live' || phase === 'stopping') abort();
+    log('heard', texts);
+    onHeard(texts);
+  }
+
+  function abort() {
+    enter('stopping', 1000, discard);
+    try { rec.abort(); } catch { discard(); }
+  }
+
+  function press() {
+    if (held) return;
+    complete(); // a quick second press: settle the last one first
+    log('pressed');
+    held = true;
+    said = [];
+    pending = null;
+    opened = false;
+    fails = 0;
+    longest = setTimeout(release, LONGEST);
+    onChange();
+    open();
+  }
+
+  function release() {
+    if (!held) return;
+    log('let go');
+    held = false;
+    hearing = false;
+    awaiting = true;
+    clearTimeout(longest);
+    clearTimeout(retry);
+    if (phase === 'starting') { abort(); return complete(); } // never opened: just a tap
+    onChange();
+    tail = setTimeout(() => {
+      closeMic();
+      if (phase !== 'live') return complete();
+      enter('stopping', STOP_LIMIT, () => { complete(); if (phase !== 'idle') discard(); });
+      try { rec.stop(); } catch { complete(); }
+    }, TAIL);
+  }
+
+  /** Stops at once and forgets what was said. */
+  function cancel() {
+    if (!held && !awaiting) return;
+    held = awaiting = hearing = false;
+    said = [];
+    pending = null;
+    clearTimeout(longest);
+    clearTimeout(retry);
+    closeMic();
+    if (phase === 'starting' || phase === 'live') abort();
+    onChange();
+  }
+
+  function fail(text) { cancel(); onError(text); }
 
   return {
-    start, stop,
-    /** Switched on, whether or not it can hear right now. */
-    get on() { return wanted; },
-    /** Can hear right now. */
-    get live() { return wanted && phase === 'live'; },
-    /** Someone is speaking right now. */
-    get hearing() { return wanted && phase === 'live' && hearing; },
-    pause() { paused = true; clearTimeout(retry); shut(); closed(); },
-    resume() { paused = false; reopen(350); },
+    press, release, cancel,
+    /** What to show: '' off, 'wait' opening, 'open', 'hearing' or 'checking'. */
+    get state() {
+      if (awaiting) return 'checking';
+      if (!held) return '';
+      return phase !== 'live' ? 'wait' : hearing ? 'hearing' : 'open';
+    },
   };
 }
 
@@ -226,30 +250,18 @@ export async function bing() {
 }
 
 let speaking = 0;
-/** Says something, holding the microphone off until it has finished. */
-export function say(text, listener) {
+/** Calls something out, once the closing bing has finished. */
+export function say(text) {
   if (!('speechSynthesis' in window)) return;
   const id = ++speaking;
-  log('caller says', text);
   speechSynthesis.cancel();
-  listener.pause();
+  log('caller says', text);
   const u = new SpeechSynthesisUtterance(text);
   u.lang = 'en-GB';
   u.rate = 1.1;
-  let timer;
-  const done = () => {
-    clearTimeout(timer);
-    log('caller finished', id === speaking ? '' : '(replaced)');
-    if (id === speaking) { speaking++; listener.resume(); }
-  };
-  u.onend = done;
-  u.onerror = done;
-  timer = setTimeout(done, 1500 + text.length * 110); // some phones never report the end
-  // Let the closing bing finish first.
-  setTimeout(() => { if (id === speaking) speechSynthesis.speak(u); }, listener.on ? 250 : 0);
+  setTimeout(() => { if (id === speaking) speechSynthesis.speak(u); }, 250);
 }
-export function hush(listener) {
+export function hush() {
   speaking++;
   window.speechSynthesis?.cancel();
-  listener.resume();
 }

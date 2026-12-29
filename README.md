@@ -17,9 +17,9 @@ It has to be https, because phones only allow the microphone on a secure page.
 
 ## Voice
 
-Tap **Speak score** once and it keeps listening until tapped again. The button is
-green when it can hear you, with a green frame round the screen. A bing means
-the microphone has closed; wait for green before the next score.
+Hold **Hold to speak**, say the score once the screen has a green frame, then let
+go. It bings as the microphone closes, and enters the score. It only listens
+while the button is held.
 
 | Say | Scores |
 | --- | --- |
@@ -29,7 +29,7 @@ the microphone has closed; wait for green before the next score.
 | "undo" | takes back the last visit |
 | "correction, sixty" | replaces the last visit |
 
-Anything else is ignored, so talking near the board shouldn't score.
+Anything that isn't clearly a score is turned down, not guessed at.
 Recognition is the browser's own (Safari on iPhone, Chrome on Android), so
 audio may be handled by Apple or Google and may need an internet connection.
 

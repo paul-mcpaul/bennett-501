@@ -29,9 +29,9 @@ let wakeLock = null;
 const listener = createListener({
   onHeard: (texts) => { interim = ''; heard(texts); },
   onInterim: (text) => { interim = text; paintVoice(); },
-  onChange: () => { if (!listener.live) interim = ''; paintVoice(); },
+  onChange: () => paintVoice(),
   onClose: bing,
-  onError: (text) => { notice = { text, tone: 'bad' }; render(); },
+  onError: (text) => { interim = ''; notice = { text, tone: 'bad' }; render(); },
 });
 
 // ---------- match ----------
@@ -87,6 +87,7 @@ function submit(visit) {
     return tell('How many darts to finish?', 'ask', 'How many darts?');
   }
 
+  listener.cancel();
   match.visits.push(visit);
   state = replay(match);
   clearEntry();
@@ -117,6 +118,7 @@ function undo() {
   if (finishing !== null || entry) { clearEntry(); notice = null; return render(); }
   if (darts.length) { darts.pop(); return render(); }
   if (!match.visits.length) return;
+  listener.cancel();
   match.visits.pop();
   state = replay(match);
   keep();
@@ -126,20 +128,24 @@ function undo() {
 function tell(text, tone, spoken) {
   notice = text ? { text, tone } : null;
   render();
-  if (prefs.caller && spoken) say(spoken, listener);
+  if (prefs.caller && spoken) say(spoken);
 }
 
 // ---------- voice ----------
 
 function heard(texts) {
   if (screen !== 'play' || leaving) return render();
+  if (!texts.length) {
+    notice = { text: 'Nothing heard. Hold the button down while you speak', tone: 'quiet' };
+    return render();
+  }
   if (finishing !== null) {
     const n = texts.map(parseDartCount).find(Boolean);
     if (n) return answerFinish(n);
   }
   const command = parseAlternatives(texts, { dartMode: prefs.mode === 'darts' });
   if (!command) {
-    notice = { text: `Heard “${texts[0]}”. Not a score, so ignored`, tone: 'quiet' };
+    notice = { text: `Heard “${texts[0]}”. Not a score, try again`, tone: 'quiet' };
     return render();
   }
   run(command);
@@ -166,15 +172,22 @@ function run(command) {
   addDarts(command.darts);
 }
 
-function toggleMic() {
-  if (listener.on) { notice = null; interim = ''; listener.stop(); return render(); }
+// Push to talk: listens while the button is held, and letting go enters the score.
+function pressMic(button) {
   const problem = voiceProblem();
   if (problem) { notice = { text: problem, tone: 'bad' }; return render(); }
   notice = null;
-  readyBing();
-  render();
-  hush(listener);
-  listener.start();
+  interim = '';
+  hush();
+  // A redraw can replace the button mid-hold; the finger lifting is then only
+  // reported to the old one, so listen there as well as on the window.
+  for (const type of ['touchend', 'touchcancel']) button.addEventListener(type, releaseMic, { once: true });
+  listener.press();
+}
+function releaseMic() {
+  if (!['wait', 'open', 'hearing'].includes(listener.state)) return;
+  readyBing(); // phones allow sound from a finger lifting, not from it landing
+  listener.release();
 }
 
 // ---------- actions ----------
@@ -232,15 +245,14 @@ const actions = {
   finish: (v) => answerFinish(Number(v)),
   undo,
   mode: (v) => { if (prefs.mode !== v) { clearEntry(); setPref('mode', v); } render(); },
-  mic: toggleMic,
-  caller: () => { setPref('caller', !prefs.caller); if (!prefs.caller) hush(listener); render(); },
+  caller: () => { setPref('caller', !prefs.caller); if (!prefs.caller) hush(); render(); },
 };
 
 function goHome() {
   screen = 'setup'; // first: stopping the microphone redraws the screen
   leaving = false;
-  listener.stop();
-  hush(listener);
+  listener.cancel();
+  hush();
   wakeLock?.release().catch(() => {});
   wakeLock = null;
   if (state?.winner != null) match = null;
@@ -254,6 +266,16 @@ app.addEventListener('click', (e) => {
 app.addEventListener('input', (e) => {
   if (e.target.dataset.player) setup.players[Number(e.target.dataset.player)] = e.target.value;
 });
+app.addEventListener('pointerdown', (e) => {
+  const mic = e.target.closest('.mic');
+  if (mic && e.button === 0) pressMic(mic);
+});
+for (const type of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(type, releaseMic);
+app.addEventListener('contextmenu', (e) => { if (e.target.closest('.mic')) e.preventDefault(); }); // Android's long press
+app.addEventListener('keydown', (e) => {
+  if (e.target.closest('.mic') && [' ', 'Enter'].includes(e.key)) { e.preventDefault(); if (!e.repeat) pressMic(e.target.closest('.mic')); }
+});
+app.addEventListener('keyup', (e) => { if ([' ', 'Enter'].includes(e.key)) releaseMic(); });
 document.addEventListener('keydown', (e) => {
   if (screen !== 'play' || leaving || state.winner !== null || e.metaKey || e.ctrlKey) return;
   if (finishing !== null) { if (/^[123]$/.test(e.key)) answerFinish(Number(e.key)); return; }
@@ -268,7 +290,7 @@ async function keepAwake() {
 }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') keepAwake();
-  else if (listener.on) listener.stop(); // never listen from a pocket
+  else listener.cancel(); // never listen from a pocket
 });
 
 // ---------- screens ----------
@@ -331,15 +353,19 @@ function wonScreen() {
 function statusLine() {
   if (interim) return `<p class="status listening">${esc(interim)}…</p>`;
   if (notice) return `<p class="status ${notice.tone}">${esc(notice.text)}</p>`;
-  if (listener.on && !listener.live) return '<p class="status quiet">Microphone closed. One moment…</p>';
-  if (listener.on) return `<p class="status listening">Listening. Say “${prefs.mode === 'darts' ? 'treble twenty, five, one' : 'one forty'}”</p>`;
+  const mic = listener.state;
+  if (mic === 'wait') return '<p class="status quiet">Opening the microphone…</p>';
+  if (mic === 'checking') return '<p class="status quiet">Checking…</p>';
+  if (mic) return `<p class="status listening">Listening. Say “${prefs.mode === 'darts' ? 'T20, 5, 1' : 'one forty'}”, let go</p>`;
   return `<p class="status quiet">${esc(current().name)} to throw</p>`;
 }
 
-const micState = () => (listener.hearing ? 'open hearing' : listener.live ? 'open' : listener.on ? 'shut' : '');
+const MIC = {
+  '': ['', 'Hold to speak'], wait: ['shut', 'Wait…'], open: ['open', 'Listening'], hearing: ['open hearing', 'Hearing you'], checking: ['shut', 'Checking…'],
+};
+const micState = () => MIC[listener.state][0];
 const BARS = '<span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>';
-const micClass = () => `mic ${listener.live ? 'on' : listener.on ? 'waiting' : ''}`;
-const micLabel = () => (listener.hearing ? 'Hearing you' : listener.live ? 'Listening' : listener.on ? 'Mic closed, wait…' : 'Speak score');
+const micLabel = () => MIC[listener.state][1];
 
 // The microphone comes and goes on its own, so it only touches its own parts:
 // redrawing every key could swallow a tap that's under way.
@@ -349,8 +375,6 @@ function paintVoice() {
   if (!status || !mic || state.winner !== null) return;
   status.outerHTML = statusLine();
   app.querySelector('.play').className = `play ${micState()}`;
-  mic.className = micClass();
-  mic.setAttribute('aria-pressed', listener.on);
   mic.querySelector('span').textContent = micLabel();
 }
 
@@ -379,7 +403,7 @@ function playScreen() {
     ${pad}
     <footer>
       <button data-do="undo" ${match.visits.length || darts.length || entry || finishing !== null ? '' : 'disabled'}>${ICON.undo}<span>Undo</span></button>
-      <button class="${micClass()}" data-do="mic" aria-pressed="${listener.on}">${ICON.mic}<span>${micLabel()}</span></button>
+      <button class="mic">${ICON.mic}<span>${micLabel()}</span></button>
       <button data-do="mode" data-v="${byDart ? 'total' : 'darts'}"><i>${byDart ? '123' : 'T20'}</i><span>${byDart ? 'By total' : 'By dart'}</span></button>
     </footer>
     ${leaving ? `<div class="sheet"><div role="dialog" aria-label="Leave match"><h2>Leave this match?</h2>

@@ -94,10 +94,11 @@ footer { display: grid; grid-template-columns: 1fr 1.8fr 1fr; gap: 6px; }
 footer button { min-height: 58px; font-size: .85rem; line-height: 1.2; } footer span { display: block; }
 footer i { font: 700 1.15rem/24px var(--num); }
 .mic { background: var(--red); color: #fff; font-weight: 700; }
-.mic.on { background: var(--bright); color: var(--ink); animation: pulse 1.6s infinite; }
-.mic.waiting { background: var(--key); color: var(--dim); }
+.mic { touch-action: none; -webkit-touch-callout: none; }
+.open .mic { background: var(--bright); color: var(--ink); animation: pulse 1.6s infinite; }
+.shut .mic { background: var(--key); color: var(--dim); }
 @keyframes pulse { 0% { box-shadow: 0 0 0 0 #58cf9880; } 100% { box-shadow: 0 0 0 12px #58cf9800; } }
-@media (prefers-reduced-motion: reduce) { .mic.on { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .open .mic { animation: none; } }
 .sheet { position: fixed; inset: 0; background: #000a; display: flex; align-items: flex-end; justify-content: center; }
 .sheet > div { width: 100%; max-width: 520px; background: var(--panel); border-radius: 18px 18px 0 0; padding: 20px 20px max(20px, env(safe-area-inset-bottom)); display: grid; gap: 10px; }
 .sheet button { min-height: 54px; } .danger { color: #ff9c8f; }
