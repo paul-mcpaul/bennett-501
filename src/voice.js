@@ -9,74 +9,140 @@ export const voiceProblem = () => {
   return null;
 };
 
+const START_LIMIT = 3000; // a start that hasn't taken by now never will
+const STOP_LIMIT = 1000;
+const SETTLE = 1800; // words left hanging this long are taken as finished
+const REFRESH = 20000; // a quiet session is renewed, in case it has died silently
+
+/**
+ * Keeps the microphone open while it's switched on. Phones let a session lapse
+ * after each phrase, and don't always say so, so every step has a time limit
+ * and a stuck session is thrown away and replaced.
+ */
 export function createListener({ onHeard, onInterim, onChange, onError }) {
   let wanted = false; // the player has the mic switched on
   let paused = false; // the caller is speaking
-  let session = null;
-  let quickFails = 0;
+  let rec = null;
+  let phase = 'idle'; // idle | starting | live | stopping
+  let pending = null; // words heard but not yet marked final
+  let delivered = false; // one phrase per session
+  let fails = 0;
+  let everLive = false;
+  let limit; // time limit on the current phase
+  let settle;
+  let retry;
 
-  function open() {
-    if (!wanted || paused || session) return;
-    const rec = new Recognition();
-    const mine = { rec, pending: null, startedAt: Date.now() };
-    session = mine;
-    rec.lang = 'en-GB';
-    rec.interimResults = true;
-    rec.maxAlternatives = 5;
-    rec.continuous = false;
+  const log = (...args) => { if (import.meta.env?.DEV) console.debug('[mic]', ...args); };
 
-    const deliver = (texts) => {
-      mine.pending = null;
-      if (wanted && !paused && session === mine) onHeard(texts);
-    };
-    rec.onresult = (e) => {
+  function enter(next, ms, onLimit) {
+    phase = next;
+    clearTimeout(limit);
+    if (ms) limit = setTimeout(onLimit, ms);
+    log(next);
+    onChange();
+  }
+
+  function make() {
+    const mine = new Recognition();
+    mine.lang = 'en-GB';
+    mine.interimResults = true;
+    mine.maxAlternatives = 5;
+    mine.continuous = false;
+    const live = (f) => (e) => { if (rec === mine) f(e); };
+
+    mine.onstart = live(() => {
+      if (phase !== 'starting') return;
+      everLive = true;
+      enter('live', REFRESH, shut);
+    });
+    mine.onresult = live((e) => {
+      if (delivered || (phase !== 'live' && phase !== 'starting')) return;
       const result = e.results[e.results.length - 1];
       const texts = Array.from(result, (alt) => alt.transcript.trim()).filter(Boolean);
-      if (!texts.length || session !== mine) return;
-      quickFails = 0;
-      if (result.isFinal) deliver(texts);
-      else { mine.pending = texts; onInterim(texts[0]); }
-    };
-    rec.onerror = (e) => {
-      if (session !== mine) return;
+      if (!texts.length) return;
+      fails = 0;
+      pending = texts;
+      if (result.isFinal) return deliver();
+      clearTimeout(settle);
+      settle = setTimeout(deliver, SETTLE); // Safari sometimes never marks words final
+      onInterim(texts[0]);
+    });
+    mine.onerror = live((e) => {
+      log('error', e.error);
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
-        stop();
-        onError('The microphone is blocked. Allow it for this page in the browser settings. On iPhone, Dictation must be on too.');
-      } else if (e.error === 'audio-capture') {
-        stop();
-        onError('No microphone found.');
-      } else if (e.error === 'network') {
-        stop();
-        onError('Voice needs an internet connection on this phone.');
-      }
-    };
-    rec.onend = () => {
-      if (session !== mine) return;
-      // Safari sometimes ends without marking the last words as final.
-      if (mine.pending) deliver(mine.pending);
-      if (session === mine) session = null;
-      quickFails = Date.now() - mine.startedAt < 500 ? quickFails + 1 : 0;
-      if (quickFails >= 6) {
-        stop();
-        onError('The microphone keeps stopping. Tap it to try again.');
-      } else if (wanted) setTimeout(open, 150 + quickFails * 200);
-    };
-    try { rec.start(); } catch { session = null; stop(); onError("The microphone didn't start. Tap it to try again."); }
+        fail(everLive ? 'The phone switched the microphone off. Tap Speak score to carry on.'
+          : 'The microphone is blocked. Allow it for this page in the browser settings. On iPhone, Dictation must be on too.');
+      } else if (e.error === 'network') fail('Voice needs an internet connection on this phone.');
+      else if (e.error !== 'no-speech' && e.error !== 'aborted') fails++;
+    });
+    mine.onend = live(() => {
+      if (phase === 'starting') fails++;
+      if (phase === 'live' && pending) deliver();
+      ended();
+    });
+    return mine;
   }
 
-  function close() {
-    const old = session;
-    session = null;
-    try { old?.rec.abort(); } catch { /* already stopped */ }
+  function open() {
+    clearTimeout(retry);
+    if (!wanted || paused || phase !== 'idle') return;
+    if (fails >= 5) return fail('The microphone keeps stopping. Tap Speak score to try again.');
+    rec ??= make();
+    pending = null;
+    delivered = false;
+    enter('starting', START_LIMIT, () => { log('start stalled'); fails++; discard(); });
+    try { rec.start(); } catch (e) { log('start refused', e.message); fails++; discard(); }
   }
-  function start() { wanted = true; quickFails = 0; onChange(true); open(); }
-  function stop() { wanted = false; close(); onChange(false); }
+
+  // Ends the session, then waits for the phone to confirm before reopening.
+  function shut() {
+    clearTimeout(settle);
+    if (phase !== 'starting' && phase !== 'live') return;
+    enter('stopping', STOP_LIMIT, discard);
+    try { rec.abort(); } catch { discard(); }
+  }
+
+  function discard() {
+    const old = rec;
+    rec = null;
+    try { old?.abort(); } catch { /* already stopped */ }
+    ended();
+  }
+
+  function ended() {
+    clearTimeout(settle);
+    pending = null;
+    enter('idle');
+    reopen(200 + fails * 300);
+  }
+
+  function reopen(ms) {
+    clearTimeout(retry);
+    if (wanted && !paused) retry = setTimeout(open, ms);
+  }
+
+  function deliver() {
+    const texts = pending;
+    pending = null;
+    if (!texts || delivered) return;
+    delivered = true;
+    shut();
+    log('heard', texts);
+    if (wanted && !paused) onHeard(texts);
+  }
+
+  function fail(text) { stop(); onError(text); }
+  function start() { wanted = true; fails = 0; onChange(); open(); }
+  function stop() { wanted = false; clearTimeout(retry); shut(); onChange(); }
 
   return {
     start, stop,
+    /** Switched on, whether or not it can hear right now. */
     get on() { return wanted; },
-    pause() { paused = true; close(); },
-    resume() { paused = false; setTimeout(open, 100); },
+    /** Can hear right now. */
+    get live() { return wanted && phase === 'live'; },
+    pause() { paused = true; clearTimeout(retry); shut(); },
+    resume() { paused = false; reopen(200); },
   };
 }
 

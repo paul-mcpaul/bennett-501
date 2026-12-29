@@ -17,7 +17,9 @@ It has to be https, because phones only allow the microphone on a secure page.
 
 ## Voice
 
-Tap **Speak score** once and it keeps listening until tapped again.
+Tap **Speak score** once and it keeps listening until tapped again. The button is
+green when it can hear you; it shows "Wait…" while the caller talks or the
+microphone reopens.
 
 | Say | Scores |
 | --- | --- |

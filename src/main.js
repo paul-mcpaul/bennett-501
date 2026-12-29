@@ -28,8 +28,8 @@ let wakeLock = null;
 
 const listener = createListener({
   onHeard: (texts) => { interim = ''; heard(texts); },
-  onInterim: (text) => { interim = text; render(); },
-  onChange: () => { interim = ''; render(); },
+  onInterim: (text) => { interim = text; paintVoice(); },
+  onChange: () => { if (!listener.live) interim = ''; paintVoice(); },
   onError: (text) => { notice = { text, tone: 'bad' }; render(); },
 });
 
@@ -166,10 +166,11 @@ function run(command) {
 }
 
 function toggleMic() {
-  if (listener.on) { notice = null; return listener.stop(); }
+  if (listener.on) { notice = null; interim = ''; listener.stop(); return render(); }
   const problem = voiceProblem();
   if (problem) { notice = { text: problem, tone: 'bad' }; return render(); }
   notice = null;
+  render();
   hush(listener);
   listener.start();
 }
@@ -328,8 +329,24 @@ function wonScreen() {
 function statusLine() {
   if (interim) return `<p class="status listening">${esc(interim)}…</p>`;
   if (notice) return `<p class="status ${notice.tone}">${esc(notice.text)}</p>`;
+  if (listener.on && !listener.live) return '<p class="status quiet">One moment…</p>';
   if (listener.on) return `<p class="status listening">Listening. Say “${prefs.mode === 'darts' ? 'treble twenty, five, one' : 'one forty'}”</p>`;
   return `<p class="status quiet">${esc(current().name)} to throw</p>`;
+}
+
+const micClass = () => `mic ${listener.live ? 'on' : listener.on ? 'waiting' : ''}`;
+const micLabel = () => (listener.live ? 'Listening' : listener.on ? 'Wait…' : 'Speak score');
+
+// The microphone comes and goes on its own, so it only touches its own parts:
+// redrawing every key could swallow a tap that's under way.
+function paintVoice() {
+  const status = app.querySelector('.status');
+  const mic = app.querySelector('.mic');
+  if (!status || !mic || state.winner !== null) return;
+  status.outerHTML = statusLine();
+  mic.className = micClass();
+  mic.setAttribute('aria-pressed', listener.on);
+  mic.querySelector('span').textContent = micLabel();
 }
 
 function playScreen() {
@@ -357,7 +374,7 @@ function playScreen() {
     ${pad}
     <footer>
       <button data-do="undo" ${match.visits.length || darts.length || entry || finishing !== null ? '' : 'disabled'}>${ICON.undo}<span>Undo</span></button>
-      <button class="mic ${listener.on ? 'on' : ''}" data-do="mic" aria-pressed="${listener.on}">${ICON.mic}<span>${listener.on ? 'Listening' : 'Speak score'}</span></button>
+      <button class="${micClass()}" data-do="mic" aria-pressed="${listener.on}">${ICON.mic}<span>${micLabel()}</span></button>
       <button data-do="mode" data-v="${byDart ? 'total' : 'darts'}"><i>${byDart ? '123' : 'T20'}</i><span>${byDart ? 'By total' : 'By dart'}</span></button>
     </footer>
     ${leaving ? `<div class="sheet"><div role="dialog" aria-label="Leave match"><h2>Leave this match?</h2>
