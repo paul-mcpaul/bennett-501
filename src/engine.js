@@ -116,7 +116,7 @@ export function replay({ config, visits }) {
     p.legDarts += result.dartsUsed;
     p.left = result.left;
     p.last = result.bust ? 'Bust' : result.scored;
-    p.recent = [...p.recent, p.last].slice(-4); // the last four this leg, oldest first
+    p.recent = [...p.recent, { score: p.last, left: p.left }].slice(-4); // the last four this leg, oldest first
     p.highest = Math.max(p.highest, result.scored);
     if (result.scored === 180) p.ton80s++;
     else if (result.scored >= 140) p.ton40s++;

@@ -212,3 +212,15 @@ footer i { font: 700 1.15rem/24px var(--num); }
 .entry .bust { flex: none; min-width: 64px; background: var(--panel); border: 1px solid var(--line); color: #ffb3a8; font-weight: 700; }
 .entry output { min-width: 1.6em; text-align: right; }
 @media (max-height: 600px) { .recent td { height: 19px; font-size: 1rem; } .recent .newest { font-size: 1.1rem; } .recent th, .recent th:first-child { height: 16px; } }
+
+.recent td div { display: grid; grid-template-columns: 1fr 1fr; align-items: center; max-width: 150px; margin: auto; }
+.recent td span { padding-right: 10px; text-align: right; }
+.recent td b { padding-left: 10px; text-align: left; font-weight: 700; color: var(--cream); border-left: 1px solid #ffffff40; }
+.recent .newest span { color: var(--bright); }
+.recent:not(.under) { border-spacing: 3px 0; width: calc(100% + 6px); margin-left: -3px; }
+.recent:not(.under) td, .recent:not(.under) .newest { font-size: 1rem; }
+.recent:not(.under) td span { padding-right: 4px; } .recent:not(.under) td b { padding-left: 4px; }
+.recent td .busted, .recent .newest .busted { color: #ffb3a8; }
+.recent.many { border-spacing: 5px 0; width: calc(100% + 10px); margin-left: -5px; }
+.recent.many td, .recent.many .newest { font-size: .84rem; } .recent.many td div { grid-template-columns: 1fr auto; }
+.recent.many td span { padding-right: 3px; } .recent.many td b { padding: 0 3px; }

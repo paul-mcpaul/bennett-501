@@ -466,11 +466,11 @@ const slots = () => `<div class="slots">${[0, 1, 2].map((i) => `<span class="${d
 const card = (q, i, score, small) => `<div class="card ${i === state.turn ? 'now' : ''}" ${i === state.turn ? 'aria-current="true"' : ''}>
   <div class="who"><b>${esc(q.name)}</b><span aria-label="${q.legs} legs">${q.legs}</span></div><strong>${score}</strong><small>${small}</small></div>`;
 
-// Each player's last four scores this leg, newest at the bottom. With up to
+// Each player's last four scores this leg and what each one left, newest at the bottom. With up to
 // three players the columns sit under their cards, so the names aren't repeated.
-const recentTable = () => `<table class="recent ${state.players.length > 3 ? '' : 'under'}"><caption>Last four scores</caption>
+const recentTable = () => `<table class="recent ${state.players.length > 4 ? 'many' : state.players.length > 3 ? '' : 'under'}"><caption>Last four scores, and what each left</caption>
   <thead><tr>${state.players.map((p, i) => `<th scope="col" class="${i === state.turn ? 'now' : ''}">${shortName(p.name, i)}</th>`).join('')}</tr></thead>
-  <tbody>${[0, 1, 2, 3].map((row) => `<tr>${state.players.map((p) => `<td class="${row === p.recent.length - 1 ? 'newest' : ''}">${p.recent[row] ?? ''}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  <tbody>${[0, 1, 2, 3].map((row) => `<tr>${state.players.map((p) => `<td class="${row === p.recent.length - 1 ? 'newest' : ''}">${p.recent[row] ? `<div><span class="${p.recent[row].score === 'Bust' ? 'busted' : ''}">${p.recent[row].score}</span><b>${p.recent[row].left}</b></div>` : ''}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 
 function x01Board() {
   const soFar = darts.reduce((sum, d) => sum + dartValue(d), 0);
