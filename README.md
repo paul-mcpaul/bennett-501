@@ -68,6 +68,9 @@ on. `src/native.js` is the app's side of it, and does nothing in a browser.
 `npm run ios` builds the web app and copies it into the iPhone project; then
 open `ios/App/App.xcodeproj` in Xcode (27 or newer) and run it.
 
+`npm run iphone` does all of that and installs it on an iPhone plugged into this
+Mac. With a free Apple ID it needs doing again every 7 days.
+
 ## Hosting
 
 `.github/workflows/pages.yml` tests, builds and publishes to GitHub Pages on
