@@ -191,6 +191,8 @@ footer i { font: 700 1.15rem/24px var(--num); }
 .games span { color: var(--dim); font-size: .9rem; }
 .home .resume { border: 1px solid var(--bright); }
 .home .plain { font-size: 1.05rem; }
+.home .pair { grid-template-columns: 1fr auto 1fr; align-items: center; }
+.version { color: var(--dim); font-size: .85rem; font-variant-numeric: tabular-nums; }
 /* Short screens: one row of games, so the face stays clear */
 @media (max-height: 720px) {
   .home { gap: 10px; padding-bottom: max(8px, env(safe-area-inset-bottom)); }

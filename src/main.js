@@ -1,5 +1,6 @@
 import '@fontsource/bitcount-grid-single-ink/400.css';
 import splash from './splash.webp';
+import { version } from '../version.json';
 import { average, checkout, dartLabel, dartValue, replay, scoreVisit } from './engine.js';
 import { TARGETS, isDead, marksPerRound, replayCricket } from './cricket.js';
 import { parseAlternatives, parseDartCount, tooBig } from './voice-parse.js';
@@ -391,7 +392,7 @@ function homeScreen() {
     <h1 class="title">Bennett 501</h1>
     ${resumable ? `<button class="resume" data-do="resume"><b>Carry on: ${gameName(match.config)}</b><span>${state.players.map((p) => `${esc(p.name)} ${isCricket() ? p.score : p.left}`).join(' · ')}</span></button>` : ''}
     <div class="games">${GAMES.map(([game, line]) => `<button data-do="game" data-v="${game}"><b>${game === 'cricket' ? 'Cricket' : game}</b><span>${line}</span></button>`).join('')}</div>
-    <div class="pair"><button class="plain" data-do="history">Past matches</button><button class="plain" data-do="callerScreen">Caller’s voice</button></div>
+    <div class="pair"><button class="plain" data-do="history">Past matches</button><small class="version">v${version}</small><button class="plain" data-do="callerScreen">Caller’s voice</button></div>
   </div>`;
 }
 

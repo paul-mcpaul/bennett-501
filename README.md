@@ -52,6 +52,12 @@ voice and speed; until then it uses the best British one the phone offers.
 - `src/store.js`: saving, in this phone's browser for now. Replace this file to move matches to AWS.
 - `src/main.js`, `src/style.css`: the screens.
 
+## Publishing and the version number
+
+`npm run release` runs the tests, raises `version.json` by 0.01 and pushes to
+`main`. The number shows on the main screen. Use it instead of `git push`,
+which publishes without raising the number.
+
 ## Hosting
 
 `.github/workflows/pages.yml` tests, builds and publishes to GitHub Pages on

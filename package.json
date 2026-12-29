@@ -8,7 +8,8 @@
     "dev": "vite",
     "phone": "vite --mode phone --host",
     "build": "vite build",
-    "test": "node --test"
+    "test": "node --test",
+    "release": "node scripts/release.js"
   },
   "engines": {
     "node": ">=22"
