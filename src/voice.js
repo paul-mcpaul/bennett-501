@@ -1,6 +1,7 @@
 // Microphone (speech recognition) and caller (spoken scores), using what's
 // built into the phone's browser.
 import { rankVoices, spellOut } from './caller.js';
+import { createNativeListener, phone } from './native.js';
 
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
@@ -14,6 +15,7 @@ function log(...args) {
 if (PHONE_TEST) log('--- page opened', navigator.userAgent);
 
 export const voiceProblem = () => {
+  if (phone) return null;
   if (!window.isSecureContext) return 'Voice needs a secure (https) page. Start the app with "npm run phone".';
   if (!Recognition) return "This browser can't do voice entry. Try Safari on iPhone or Chrome on Android.";
   return null;
@@ -35,7 +37,9 @@ const LONGEST = 20000; // in case the phone never reports the finger lifting
  * after letting go it waits for them to settle. Phones don't always
  * report starting or stopping, so each step has a time limit.
  */
-export function createListener({ onHeard, onInterim, onChange, onError, onClose }) {
+export function createListener(handlers) {
+  if (phone) return createNativeListener(phone, handlers);
+  const { onHeard, onInterim, onChange, onError, onClose } = handlers;
   let held = false; // the button is down
   let awaiting = false; // let go, waiting for the final words
   let rec = null;
@@ -283,8 +287,14 @@ export const buzz = () => play('buzz', [0.2, 0.5].map((at) => ({ freq: 165, at, 
 let speaking = 0;
 const synth = window.speechSynthesis;
 /** The phone's better English voices, best first. The list can arrive late: see onVoices. */
-export const voices = () => rankVoices(synth?.getVoices?.() ?? []);
+let phoneVoices = [];
+export const voices = () => rankVoices(phone ? phoneVoices : synth?.getVoices?.() ?? []);
 export function onVoices(changed) {
+  if (phone) {
+    const load = () => phone.voices().then((all) => { phoneVoices = all.voices; changed(); }, () => {});
+    phone.addListener('voices', load); // back from Settings, perhaps with a new one
+    return load();
+  }
   if (!synth) return;
   synth.addEventListener?.('voiceschanged', changed);
   // Safari starts with an empty list and doesn't always say when it fills: ask now, and keep looking.
@@ -301,8 +311,13 @@ export function onVoices(changed) {
 
 /** Calls something out, once the closing bing has finished, in the chosen voice or the best there is. */
 export function say(text, { voice: uri, rate = 1 } = {}) {
-  if (!synth) return;
   const id = ++speaking;
+  if (phone) {
+    const voice = voices().find((v) => v.voiceURI === uri) ?? voices()[0];
+    setTimeout(() => { if (id === speaking) phone.say({ text: spellOut(text), voice: voice?.voiceURI, rate }); }, 250);
+    return;
+  }
+  if (!synth) return;
   synth.cancel();
   const u = new SpeechSynthesisUtterance(spellOut(text));
   const all = voices();
@@ -315,5 +330,13 @@ export function say(text, { voice: uri, rate = 1 } = {}) {
 }
 export function hush() {
   speaking++;
-  synth?.cancel();
+  if (phone) phone.hush();
+  else synth?.cancel();
+}
+
+const SHAKES = { tap: 25, warning: [60, 60, 60], error: [120, 80, 120] };
+/** kind: tap, warning or error. Safari can't vibrate; the iPhone app can. */
+export function vibrate(kind) {
+  if (phone) phone.vibrate({ kind });
+  else navigator.vibrate?.(SHAKES[kind]);
 }

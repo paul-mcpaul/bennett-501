@@ -9,14 +9,21 @@
     "phone": "vite --mode phone --host",
     "build": "vite build",
     "test": "node --test",
+    "ios": "vite build && cap sync ios",
     "release": "node scripts/release.js"
   },
   "engines": {
     "node": ">=22"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.2.1",
+    "@capacitor/ios": "^9.2.1",
     "@fontsource/bitcount-grid-single-ink": "^6.0.2",
     "@vitejs/plugin-basic-ssl": "^2.3.0",
+    "bennett-voice": "file:ios-voice",
     "vite": "^8.4.6"
+  },
+  "dependencies": {
+    "@capacitor/core": "^9.2.1"
   }
 }

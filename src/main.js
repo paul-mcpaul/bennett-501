@@ -4,7 +4,8 @@ import { version } from '../version.json';
 import { average, checkout, dartLabel, dartValue, replay, scoreVisit } from './engine.js';
 import { TARGETS, isDead, marksPerRound, replayCricket } from './cricket.js';
 import { parseAlternatives, parseDartCount, tooBig } from './voice-parse.js';
-import { bing, buzz, createListener, hush, onVoices, readyBing, say, voiceProblem, voices } from './voice.js';
+import { bing, buzz, createListener, hush, onVoices, readyBing, say, vibrate, voiceProblem, voices } from './voice.js';
+import { expected, phone } from './native.js';
 import { describeVoice } from './caller.js';
 import { store } from './store.js';
 
@@ -37,6 +38,7 @@ const listener = createListener({
   onInterim: (text) => { interim = text; paintVoice(); },
   onChange: () => paintVoice(),
   onClose: bing,
+  expecting: () => expected(isCricket() || byDart()),
   onError: (text) => { interim = ''; notice = { text, tone: 'bad' }; render(); },
 });
 
@@ -107,7 +109,7 @@ function submit(visit) {
   state = replayMatch(match);
   clearEntry();
   keep();
-  navigator.vibrate?.(result.bust ? [60, 60, 60] : 25);
+  vibrate(result.bust ? 'warning' : 'tap');
 
   if (state.winner !== null) return tell('', null, `Game shot, and the match, ${p.name}!`);
   if (result.finished) return tell(`Game shot! ${p.name} wins the leg`, 'good', `Game shot, ${p.name}. ${current().name} to throw first.`);
@@ -126,7 +128,7 @@ function submitCricket(visit) {
   state = replayMatch(match);
   clearEntry();
   keep();
-  navigator.vibrate?.(25);
+  vibrate('tap');
 
   const { marks, points, finished } = state.lastResult;
   if (state.winner !== null) return tell('', null, `Game shot, and the match, ${p.name}!`);
@@ -176,7 +178,7 @@ function reject(title, detail) {
   render();
   readyBing();
   buzz();
-  navigator.vibrate?.([120, 80, 120]);
+  vibrate('error');
 }
 function clearAlarm() {
   clearTimeout(alarmTimer);
@@ -328,6 +330,7 @@ function goHome() {
   leaving = false;
   listener.cancel();
   hush();
+  phone?.awake({ on: false });
   wakeLock?.release().catch(() => {});
   wakeLock = null;
   if (state?.winner != null) match = null;
@@ -362,6 +365,7 @@ document.addEventListener('keydown', (e) => {
 
 async function keepAwake() {
   if (screen !== 'play' || document.visibilityState !== 'visible') return;
+  if (phone) return phone.awake({ on: true });
   try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { /* not available: the screen may dim */ }
 }
 document.addEventListener('visibilitychange', () => {
@@ -425,7 +429,7 @@ function callerScreen() {
       const { name, detail } = describeVoice(v);
       return `<button data-do="voice" data-v="${esc(v.voiceURI)}" aria-pressed="${v === chosen}"><b>${esc(name)}</b><span>${detail}</span></button>`;
     }).join('')}</div>` : '<p class="empty">No voices yet. Give it a few seconds; if none appear, the phone’s own default is used.</p>'}</section>
-    <p class="rules">These are the voices on this phone. On an iPhone you can download better ones in Settings, Accessibility, under the spoken content or read and speak section; whether Safari then offers them depends on the iPhone.</p>
+    <p class="rules">These are the voices on this phone. On an iPhone you can download better ones in Settings, Accessibility, under the spoken content or read and speak section${phone ? ', then come back here to pick them' : '; whether Safari then offers them depends on the iPhone'}.</p>
   </div>`;
 }
 

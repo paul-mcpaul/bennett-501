@@ -1,0 +1,7 @@
+{
+  "name": "bennett-voice",
+  "version": "1.0.0",
+  "private": true,
+  "description": "iPhone speech recognition, caller, vibration and screen-awake for Bennett 501",
+  "capacitor": { "ios": { "src": "ios" } }
+}

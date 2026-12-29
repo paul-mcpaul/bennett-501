@@ -58,6 +58,16 @@ voice and speed; until then it uses the best British one the phone offers.
 `main`. The number shows on the main screen. Use it instead of `git push`,
 which publishes without raising the number.
 
+## iPhone app (trial)
+
+The same app in a native shell (Capacitor), in `ios/`. `ios-voice/` is a small
+Swift plug-in for what Safari does badly: speech recognition told which scores
+to expect, the iPhone's better caller voices, vibration and keeping the screen
+on. `src/native.js` is the app's side of it, and does nothing in a browser.
+
+`npm run ios` builds the web app and copies it into the iPhone project; then
+open `ios/App/App.xcodeproj` in Xcode (27 or newer) and run it.
+
 ## Hosting
 
 `.github/workflows/pages.yml` tests, builds and publishes to GitHub Pages on
