@@ -13,7 +13,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const nameOf = (names, i) => names[i].trim() || `Player ${i + 1}`;
 
-let screen = 'setup'; // setup | play | history
+let screen = 'home'; // home | setup | play | history
 let setup = { players: ['', ''], game: 'x01', start: 501, doubleOut: true, legsToWin: 3 };
 let prefs = { mode: 'total', caller: true };
 let match = null;
@@ -282,7 +282,7 @@ const actions = {
   },
   resume: () => openMatch(),
   set: (v, el) => { setup[el.dataset.key] = JSON.parse(v); render(); },
-  game: (v) => { setup.game = v === 'cricket' ? v : 'x01'; if (v !== 'cricket') setup.start = Number(v); render(); },
+  game: (v) => { setup.game = v === 'cricket' ? v : 'x01'; if (v !== 'cricket') setup.start = Number(v); screen = 'setup'; render(); scrollTo(0, 0); },
   legs: (v) => { setup.legsToWin = Math.min(15, Math.max(1, setup.legsToWin + Number(v))); render(); },
   addPlayer: () => { setup.players.push(''); render(); app.querySelectorAll('.names input')[setup.players.length - 1].focus(); },
   removePlayer: (v) => { setup.players.splice(Number(v), 1); render(); },
@@ -318,7 +318,7 @@ const actions = {
 };
 
 function goHome() {
-  screen = 'setup'; // first: stopping the microphone redraws the screen
+  screen = 'home'; // first: stopping the microphone redraws the screen
   leaving = false;
   listener.cancel();
   hush();
@@ -377,27 +377,34 @@ const ICON = {
 const choice = (key, options) => `<div class="choice">${options.map(([value, label]) =>
   `<button data-do="set" data-key="${key}" data-v='${JSON.stringify(value)}' aria-pressed="${setup[key] === value}">${label}</button>`).join('')}</div>`;
 
-function setupScreen() {
+const GAMES = [[301, 'The quick one'], [501, 'The classic'], [701, 'The long one'], ['cricket', '15 to 20 and the bull']];
+
+function homeScreen() {
   const resumable = match && state && state.winner === null;
+  return `<div class="page home">
+    <h1 class="title">Bennett <span>501</span></h1>
+    ${resumable ? `<button class="resume" data-do="resume"><b>Carry on: ${gameName(match.config)}</b><span>${state.players.map((p) => `${esc(p.name)} ${isCricket() ? p.score : p.left}`).join(' · ')}</span></button>` : ''}
+    <div class="games">${GAMES.map(([game, line]) => `<button data-do="game" data-v="${game}"><b>${game === 'cricket' ? 'Cricket' : game}</b><span>${line}</span></button>`).join('')}</div>
+    <button class="plain" data-do="history">Past matches</button>
+  </div>`;
+}
+
+function setupScreen() {
   return `<div class="page">
-    <h1 class="title">Bennett 501</h1>
-    ${resumable ? `<button class="resume" data-do="resume"><b>Carry on</b><span>${state.players.map((p) => `${esc(p.name)} ${isCricket() ? p.score : p.left}`).join(' · ')}</span></button>` : ''}
+    <header class="bar"><button class="icon" data-do="home" aria-label="Choose another game">${ICON.back}</button><h1>${gameName(setup)}</h1></header>
     <section><h2>Players</h2>
       <div class="names">${setup.players.map((name, i) => `<div>
         <input data-player="${i}" value="${esc(name)}" placeholder="Player ${i + 1}" aria-label="Player ${i + 1} name" maxlength="16" autocomplete="off" autocapitalize="words" enterkeyhint="done">
         ${setup.players.length > 1 ? `<button data-do="removePlayer" data-v="${i}" aria-label="Remove player ${i + 1}">✕</button>` : ''}</div>`).join('')}</div>
       ${setup.players.length < MAX_PLAYERS ? '<button class="add" data-do="addPlayer">Add a player</button>' : ''}
     </section>
-    <section><h2>Game</h2><div class="choice games">${[301, 501, 701, 'cricket'].map((g) => `<button data-do="game" data-v="${g}"
-      aria-pressed="${setup.game === 'cricket' ? g === 'cricket' : setup.start === g}">${g === 'cricket' ? 'Cricket' : g}</button>`).join('')}</div></section>
     ${setup.game === 'cricket' ? '<p class="rules">Hit 15 to 20 and the bull three times each to close them. Extra hits score points until everyone has closed that number. Close the lot without being behind on points to win.</p>'
     : `<section><h2>Finish on</h2>${choice('doubleOut', [[true, 'A double'], [false, 'Anything']])}</section>`}
     <section><h2>Legs to win</h2><div class="stepper">
       <button data-do="legs" data-v="-1" aria-label="Fewer legs" ${setup.legsToWin === 1 ? 'disabled' : ''}>−</button>
       <output>${setup.legsToWin}</output>
       <button data-do="legs" data-v="1" aria-label="More legs" ${setup.legsToWin === 15 ? 'disabled' : ''}>+</button></div></section>
-    <div class="foot"><button class="primary" data-do="start">Game on</button>
-      <button class="plain" data-do="history">Past matches</button></div>
+    <div class="foot"><button class="primary" data-do="start">Game on</button></div>
   </div>`;
 }
 
@@ -527,7 +534,7 @@ const finishPad = () => {
 };
 
 function render() {
-  app.innerHTML = screen === 'play' ? (state.winner !== null ? wonScreen() : playScreen()) : screen === 'history' ? historyScreen() : setupScreen();
+  app.innerHTML = screen === 'play' ? (state.winner !== null ? wonScreen() : playScreen()) : ({ home: homeScreen, setup: setupScreen, history: historyScreen })[screen]();
 }
 
 const saved = await store.getSettings();

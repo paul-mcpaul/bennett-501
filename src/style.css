@@ -1,13 +1,21 @@
-/* Colours from the board: black wire, sisal cream, bed red and green. */
+/* Dark green, with the board's cream, red and green on top. */
 :root {
-  --ink: #14110f; --panel: #211d1a; --key: #302a26; --line: #453d37;
-  --cream: #f1e6cd; --dim: #b3a894; --red: #d93a2b; --green: #1c7f53; --bright: #58cf98;
+  --ink: #051a11; --panel: #0b3021; --key: #17492f; --line: #3b7357;
+  --cream: #f1e6cd; --dim: #b2ccbd; --red: #d93a2b; --green: #14885a; --bright: #7dffbd;
   --num: "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
   color-scheme: dark;
 }
 * { box-sizing: border-box; margin: 0; }
 html { background: var(--ink); color: var(--cream); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
 body { overscroll-behavior: none; }
+/* Behind everything: the green gradient, then a white grid fading out from the top. */
+body::before, body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+body::before { background: linear-gradient(165deg, #0f6040 0%, #083322 45%, #03130c 100%); }
+body::after {
+  background: linear-gradient(#ffffff38 1px, transparent 1px) 0 -1px / 32px 32px, linear-gradient(90deg, #ffffff38 1px, transparent 1px) -1px 0 / 32px 32px;
+  -webkit-mask-image: radial-gradient(130% 85% at 50% 0%, #000 0%, #0006 55%, transparent 100%);
+  mask-image: radial-gradient(130% 85% at 50% 0%, #000 0%, #0006 55%, transparent 100%);
+}
 button, input { font: inherit; color: inherit; }
 button {
   border: 0; border-radius: 10px; background: var(--key); min-height: 44px; padding: 0 8px; cursor: pointer;
@@ -86,7 +94,7 @@ th:first-child { text-align: left; font-weight: 400; color: var(--dim); white-sp
 .mults { grid-template-columns: 1fr 1fr; } .mults button { font-weight: 700; }
 .mults [data-v="2"][aria-pressed=true] { background: var(--red); color: #fff; } .mults [data-v="3"][aria-pressed=true] { background: var(--green); color: #fff; }
 .numbers { grid-template-columns: repeat(5, 1fr); flex: 2 1 190px; } .numbers button { font: 600 1.35rem/1 var(--num); }
-.numbers.m2 button { background: #7a2a21; } .numbers.m3 button { background: #1b5a3e; }
+.numbers.m2 button { background: #7a2a21; } .numbers.m3 button { background: #1a8a5c; }
 .extras { grid-template-columns: repeat(4, 1fr); } .extras button { font-weight: 700; }
 .finish { grid-template-columns: repeat(3, 1fr); flex: 2 1 200px; align-content: center; }
 .finish button { min-height: 120px; } .finish b { display: block; font: 700 3rem/1 var(--num); }
@@ -154,7 +162,7 @@ footer i { font: 700 1.15rem/24px var(--num); }
 
 /* The font's own ink is purple; these are the board's colours. */
 @font-palette-values --board { font-family: "Bitcount Grid Single Ink"; override-colors: 0 #ff5a45, 1 #f1e6cd, 2 #f1e6cd, 3 #58cf98, 4 #f1e6cd, 5 #f1e6cd, 6 #ff5a45, 7 #f1e6cd, 8 #f1e6cd, 9 #58cf98, 10 #f1e6cd, 11 #f1e6cd, 12 #f1e6cd, 13 #f1e6cd, 14 #f1e6cd, 15 #f1e6cd, 16 #f1e6cd, 17 #ff5a45, 18 #58cf98, 19 #f1e6cd, 21 #f1e6cd, 22 #ff5a45, 23 #f1e6cd, 24 #58cf98; }
-.title { font: 400 clamp(2.6rem, 13vw, 4rem)/1 "Bitcount Grid Single Ink", var(--num); font-palette: --board; }
+.title { font: 400 clamp(3.4rem, 19vw, 6rem)/.9 "Bitcount Grid Single Ink", var(--num); font-palette: --board; }
 .rules { color: var(--dim); }
 
 /* Cricket */
@@ -163,7 +171,7 @@ footer i { font: 700 1.15rem/24px var(--num); }
 .cricket { display: flex; flex-direction: column; gap: 5px; flex: 4 1 290px; }
 .target { flex: 1; display: grid; gap: 5px; grid-template-columns: repeat(var(--players), minmax(26px, 60px)) repeat(3, minmax(56px, 1fr)); }
 .target button { font: 600 1.35rem/1 var(--num); padding: 0; }
-.target [data-v^="2,"] { background: #7a2a21; } .target [data-v^="3,"] { background: #1b5a3e; }
+.target [data-v^="2,"] { background: #7a2a21; } .target [data-v^="3,"] { background: #1a8a5c; }
 .target .off { background: var(--panel); border: 1px solid var(--line); }
 .mark { display: grid; place-items: center; border-radius: 8px; background: var(--panel); min-width: 0; }
 .mark svg { width: min(26px, 90%); stroke-width: 3; }
@@ -173,3 +181,20 @@ footer i { font: 700 1.15rem/24px var(--num); }
 .heads { flex: none; font-size: .75rem; line-height: 1.2; color: var(--dim); text-align: center; }
 .heads span { overflow: hidden; } .heads .now { color: var(--cream); font-weight: 700; } .heads i { font-style: normal; }
 @media (max-height: 600px) { .cricket { flex-basis: 280px; } .points small { display: none; } .points .card strong { font-size: 1.6rem; } }
+
+/* Splash */
+.home { gap: 26px; }
+.home .title { margin: auto 0; padding: 12px 0; text-align: center; }
+.home .title span { display: block; font-size: 1.75em; }
+.games { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.games button { min-height: clamp(96px, 17dvh, 150px); border: 1px solid #ffffff2e; background: linear-gradient(160deg, #1b6545, #0b3324); }
+.games b { display: block; font: 700 2.6rem/1.1 var(--num); }
+.games span { color: var(--dim); font-size: .9rem; }
+.home .resume { border: 1px solid var(--bright); }
+.home .plain { font-size: 1.05rem; }
+@media (max-height: 640px) {
+  .home { gap: 12px; }
+  .home .title { font-size: 3.2rem; padding: 4px 0; }
+  .home .title span { font-size: 1.4em; }
+  .games { gap: 10px; } .games button { min-height: 84px; }
+}
