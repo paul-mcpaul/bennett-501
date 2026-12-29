@@ -235,3 +235,12 @@ footer i { font: 700 1.15rem/24px var(--num); }
 /* Whose score is being entered: drawn over the card's edge, so nothing moves as the turn changes */
 .card.now { outline: 5px solid #ff2e1f; outline-offset: -2px; box-shadow: 0 0 18px #ff2e1f99; position: relative; z-index: 1; }
 .n4 .card.now, .n5 .card.now, .n6 .card.now { outline-width: 4px; }
+
+/* A leg won: the same large message as an error, but green and without the shake */
+.alarm.won-leg { background: linear-gradient(160deg, #1f8a5b, #0b4a30); border: 3px solid var(--bright); animation: none; gap: 10px; }
+.won-leg b { font-size: clamp(2.6rem, 14.5vw, 4.6rem); max-width: 100%; overflow-wrap: anywhere; }
+.won-leg.long b { font-size: clamp(1.8rem, 9.5vw, 3.2rem); }
+.won-leg i { line-height: 1.2; font-style: normal; font-size: 1.4rem; font-weight: 600; }
+.won-leg .next { margin-top: 14px; padding-top: 18px; border-top: 2px solid #ffffff59; width: 60%; }
+.won-leg span { font-size: 1.25rem; }
+@media (max-height: 600px) { .alarm.won-leg { gap: 5px; padding: 10px; } .won-leg b { font-size: 2.3rem; } .won-leg .next { margin-top: 4px; padding-top: 8px; } }

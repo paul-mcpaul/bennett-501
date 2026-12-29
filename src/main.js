@@ -30,6 +30,7 @@ let notice = null; // { text, tone }
 let interim = '';
 let alarm = null; // { title, detail }: a score that didn't go in, shown large
 let alarmTimer;
+let legWon = null; // { name, legs } of whoever just won a leg, shown large until the next one starts
 let leaving = false;
 let wakeLock = null;
 
@@ -62,6 +63,7 @@ function openMatch() {
   screen = 'play';
   notice = null;
   alarm = null;
+  legWon = null;
   leaving = false;
   clearEntry();
   keepAwake();
@@ -112,7 +114,7 @@ function submit(visit) {
   vibrate(result.bust ? 'warning' : 'tap');
 
   if (state.winner !== null) return tell('', null, `Game shot, and the match, ${p.name}!`);
-  if (result.finished) return tell(`Game shot! ${p.name} wins the leg`, 'good', `Game shot, ${p.name}. ${current().name} to throw first.`);
+  if (result.finished) return tellLeg(p);
   const next = current();
   const need = checkout(next.left, doubleOut) ? ` ${next.name}, you require ${next.left}.` : '';
   tell(`${p.name}: ${result.bust ? 'Bust' : result.scored}`, result.bust ? 'bad' : 'good',
@@ -132,7 +134,7 @@ function submitCricket(visit) {
 
   const { marks, points, finished } = state.lastResult;
   if (state.winner !== null) return tell('', null, `Game shot, and the match, ${p.name}!`);
-  if (finished) return tell(`Game shot! ${p.name} wins the leg`, 'good', `Game shot, ${p.name}. ${current().name} to throw first.`);
+  if (finished) return tellLeg(p);
   const result = marks ? `${count(marks, 'mark')}${points ? `, ${count(points, 'point')}` : ''}` : 'No marks';
   tell(`${p.name}: ${result}`, marks ? 'good' : 'quiet', `${result}. ${current().name} to throw.`);
 }
@@ -171,6 +173,7 @@ function undo() {
 
 // Something wasn't scored: say so loudly enough to notice from the oche.
 function reject(title, detail) {
+  legWon = null;
   alarm = { title, detail };
   notice = null;
   clearTimeout(alarmTimer);
@@ -183,11 +186,20 @@ function reject(title, detail) {
 function clearAlarm() {
   clearTimeout(alarmTimer);
   alarm = null;
+  legWon = null;
   app.querySelector('.alarm')?.remove(); // not a redraw: that could swallow a tap
+}
+
+// A leg is won: large, and up until someone taps it or enters the next score.
+function tellLeg({ name, legs }) { // as they were before the winning score
+  tell('', null, `Game shot, ${name}. ${current().name} to throw first.`);
+  legWon = { name, legs: legs + 1 };
+  render();
 }
 
 function tell(text, tone, spoken) {
   alarm = null;
+  legWon = null;
   notice = text ? { text, tone } : null;
   render();
   if (prefs.caller && spoken) say(spoken, prefs);
@@ -356,7 +368,7 @@ app.addEventListener('keydown', (e) => {
 app.addEventListener('keyup', (e) => { if ([' ', 'Enter'].includes(e.key)) releaseMic(); });
 document.addEventListener('keydown', (e) => {
   if (screen !== 'play' || leaving || state.winner !== null || e.metaKey || e.ctrlKey) return;
-  if (alarm) clearAlarm();
+  if (alarm || legWon !== null) clearAlarm();
   if (finishing !== null) { if (/^[123]$/.test(e.key)) answerFinish(Number(e.key)); return; }
   if (!byDart() && /^\d$/.test(e.key)) actions.digit(e.key);
   else if (e.key === 'Enter' && !e.target.closest('button')) enter();
@@ -545,6 +557,9 @@ function playScreen() {
     </footer>
     ${alarm ? `<button class="alarm" data-do="clearAlarm" role="alert"><b>${esc(alarm.title)}</b><span>${esc(alarm.detail)}</span>
       <em>Nothing was scored. Hold the button to say it again, or tap here to enter it by hand.</em></button>` : ''}
+    ${legWon !== null ? `<button class="alarm won-leg ${Math.max(legWon.name.length, current().name.length) > 10 ? 'long' : ''}" data-do="clearAlarm" role="alert"><i>Game shot!</i><b>${esc(legWon.name)}<br>wins the leg</b>
+      <span>${state.players.length > 2 ? `${legWon.legs} of ${match.config.legsToWin} legs` : state.players.map((p) => `${esc(p.name)} ${p.legs}`).join(' · ')}</span>
+      <i class="next">Next leg</i><b>${esc(current().name)}<br>throws first</b><em>Tap to carry on</em></button>` : ''}
     ${leaving ? `<div class="sheet"><div role="dialog" aria-label="Leave match"><h2>Leave this match?</h2>
       <button class="primary" data-do="stay">Keep playing</button><button data-do="home">Leave, and carry on later</button><button class="danger" data-do="abandon">Abandon match</button></div></div>` : ''}
   </div>`;
