@@ -1,0 +1,18 @@
+{
+  "name": "darts-scorer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Phone-first darts scorer with touch and voice score entry. Runs locally now; ready for AWS Amplify Hosting.",
+  "scripts": {
+    "dev": "vite",
+    "phone": "vite --mode phone --host",
+    "build": "vite build",
+    "test": "node --test"
+  },
+  "engines": { "node": ">=22" },
+  "devDependencies": {
+    "@vitejs/plugin-basic-ssl": "^2.3.0",
+    "vite": "^8.4.6"
+  }
+}
