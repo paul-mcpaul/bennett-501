@@ -85,10 +85,7 @@ th:first-child { text-align: left; font-weight: 400; color: var(--dim); white-sp
 .slots { display: flex; gap: 5px; }
 .slots span { width: 50px; height: 40px; border: 1px dashed var(--line); border-radius: 8px; display: grid; place-items: center; font-weight: 700; }
 .slots .in { background: var(--key); border-style: solid; }
-.quick, .keys, .numbers, .mults, .extras, .finish { display: grid; gap: 6px; }
-.quick { grid-template-columns: repeat(5, 1fr); }
-.quick button { background: var(--panel); border: 1px solid var(--line); font-weight: 600; }
-.quick .bust { color: #ff9c8f; }
+.keys, .numbers, .mults, .extras, .finish { display: grid; gap: 6px; }
 .keys { grid-template-columns: repeat(3, 1fr); flex: 2 1 200px; }
 .keys button { font: 600 1.7rem/1 var(--num); } .keys .go { font-size: 1.35rem; }
 .mults { grid-template-columns: 1fr 1fr; } .mults button { font-weight: 700; }
@@ -117,7 +114,7 @@ footer i { font: 700 1.15rem/24px var(--num); }
   .play button { min-height: 38px; }
   .play .sheet button { min-height: 50px; }
   .play footer button { min-height: 50px; }
-  .board, .quick, .keys, .numbers, .mults, .extras { gap: 5px; }
+  .board, .keys, .numbers, .mults, .extras { gap: 5px; }
   .keys, .numbers { flex-basis: 167px; }
   .entry { min-height: 40px; } .slots span { height: 36px; }
   .card { padding: 3px 10px; }
@@ -202,3 +199,16 @@ footer i { font: 700 1.15rem/24px var(--num); }
   .games b { font-size: clamp(1.3rem, 6.2vw, 1.9rem); }
 }
 @media (min-width: 521px) { .splash { border-radius: 0 0 20px 20px; } }
+
+/* Last four scores */
+.recent { table-layout: fixed; margin: 0; border-spacing: 6px 0; border-collapse: separate; width: calc(100% + 12px); margin-left: -6px; font: 600 1.15rem/1 var(--num); }
+.recent caption, .recent.under thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.recent td, .recent th { padding: 0; height: 25px; border: 0; text-align: center; color: var(--dim); background: #0b3021b3; }
+.recent td { border-bottom: 1px solid #ffffff14; }
+.recent th, .recent th:first-child { height: 20px; background: none; font-size: .85rem; text-align: center; color: var(--dim); }
+.recent th.now { color: var(--cream); }
+.recent .newest { color: var(--cream); font-size: 1.3rem; font-weight: 700; }
+.recent.under tr:first-child td { border-radius: 8px 8px 0 0; } .recent tr:last-child td { border-radius: 0 0 8px 8px; border-bottom: 0; }
+.entry .bust { flex: none; min-width: 64px; background: var(--panel); border: 1px solid var(--line); color: #ffb3a8; font-weight: 700; }
+.entry output { min-width: 1.6em; text-align: right; }
+@media (max-height: 600px) { .recent td { height: 19px; font-size: 1rem; } .recent .newest { font-size: 1.1rem; } .recent th, .recent th:first-child { height: 16px; } }

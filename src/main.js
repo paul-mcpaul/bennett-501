@@ -7,7 +7,6 @@ import { bing, buzz, createListener, hush, readyBing, say, voiceProblem } from '
 import { store } from './store.js';
 
 const app = document.getElementById('app');
-const QUICK = [26, 41, 45, 60, 81, 85, 100, 140, 180];
 const MAX_PLAYERS = 6;
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -303,7 +302,6 @@ const actions = {
     render();
   },
   back: () => { if (darts.length) darts.pop(); else entry = entry.slice(0, -1); render(); },
-  quick: (v) => submit({ total: Number(v) }),
   bust: () => submit({ bust: true }),
   enter,
   mult: (v) => { multiplier = multiplier === Number(v) ? 1 : Number(v); render(); },
@@ -468,14 +466,21 @@ const slots = () => `<div class="slots">${[0, 1, 2].map((i) => `<span class="${d
 const card = (q, i, score, small) => `<div class="card ${i === state.turn ? 'now' : ''}" ${i === state.turn ? 'aria-current="true"' : ''}>
   <div class="who"><b>${esc(q.name)}</b><span aria-label="${q.legs} legs">${q.legs}</span></div><strong>${score}</strong><small>${small}</small></div>`;
 
+// Each player's last four scores this leg, newest at the bottom. With up to
+// three players the columns sit under their cards, so the names aren't repeated.
+const recentTable = () => `<table class="recent ${state.players.length > 3 ? '' : 'under'}"><caption>Last four scores</caption>
+  <thead><tr>${state.players.map((p, i) => `<th scope="col" class="${i === state.turn ? 'now' : ''}">${shortName(p.name, i)}</th>`).join('')}</tr></thead>
+  <tbody>${[0, 1, 2, 3].map((row) => `<tr>${state.players.map((p) => `<td class="${row === p.recent.length - 1 ? 'newest' : ''}">${p.recent[row] ?? ''}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+
 function x01Board() {
   const soFar = darts.reduce((sum, d) => sum + dartValue(d), 0);
   const route = checkout(current().left - soFar, match.config.doubleOut, 3 - darts.length);
   return `<div class="board n${state.players.length}">${state.players.map((q, i) => card(q, i, q.left - (i === state.turn ? soFar : 0),
-    [q.last !== null && state.players.length < 3 && `Last ${q.last}`, `Avg ${average(q).toFixed(1)}`].filter(Boolean).join(' · '))).join('')}</div>
+    [byDart() && q.last !== null && state.players.length < 3 && `Last ${q.last}`, `Avg ${average(q).toFixed(1)}`].filter(Boolean).join(' · '))).join('')}</div>
+    ${byDart() ? '' : recentTable()}
     <p class="route">${route ? route.map((d) => `<span>${dartLabel(d)}</span>`).join('') : ''}</p>
     <div class="entry" aria-live="polite">${BARS}${statusLine()}
-      ${byDart() ? slots() : `<output class="${entry ? '' : 'none'}">${entry || '0'}</output>`}</div>
+      ${byDart() ? slots() : `<button class="bust" data-do="bust">Bust</button><output class="${entry ? '' : 'none'}">${entry || '0'}</output>`}</div>
     ${finishing !== null ? finishPad() : byDart() ? dartPad() : totalPad()}`;
 }
 
@@ -520,8 +525,7 @@ function playScreen() {
   </div>`;
 }
 
-const totalPad = () => `<div class="quick">${QUICK.map((n) => `<button data-do="quick" data-v="${n}">${n}</button>`).join('')}<button class="bust" data-do="bust">Bust</button></div>
-  <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button data-do="digit" data-v="${n}">${n}</button>`).join('')}
+const totalPad = () => `<div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button data-do="digit" data-v="${n}">${n}</button>`).join('')}
   <button data-do="back" aria-label="Delete" ${entry ? '' : 'disabled'}>${ICON.del}</button><button data-do="digit" data-v="0">0</button>
   <button class="go" data-do="enter" ${entry ? '' : 'disabled'}>Enter</button></div>`;
 

@@ -70,3 +70,10 @@ test('darts used on a finish cannot be fewer than it takes', () => {
   assert.equal(scoreVisit(100, true, t(100, 1)).dartsUsed, 2);
   assert.equal(scoreVisit(40, true, t(40, 1)).dartsUsed, 1);
 });
+
+test('keeps each player\'s last four scores of the leg, oldest first', () => {
+  const visits = [t(60), t(41), t(100), { bust: true }, t(26), t(0), t(45), t(81), t(85)];
+  assert.deepEqual(match(visits).players.map((p) => p.recent), [[100, 26, 45, 85], [41, 'Bust', 0, 81]]);
+  const nextLeg = match([t(180), t(60), t(121, 3)], { start: 301, legsToWin: 2 });
+  assert.deepEqual(nextLeg.players.map((p) => p.recent), [[], []]);
+});

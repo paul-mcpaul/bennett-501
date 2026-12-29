@@ -99,7 +99,7 @@ export function scoreVisit(left, doubleOut, visit) {
 export function replay({ config, visits }) {
   const { start, doubleOut, legsToWin, players: names } = config;
   const players = names.map((name) => ({
-    name, left: start, legs: 0, points: 0, darts: 0, legDarts: 0, last: null,
+    name, left: start, legs: 0, points: 0, darts: 0, legDarts: 0, last: null, recent: [],
     highest: 0, tons: 0, ton40s: 0, ton80s: 0, bestLeg: null, highFinish: 0,
   }));
   const state = { players, turn: 0, leg: 1, winner: null, lastResult: null };
@@ -116,6 +116,7 @@ export function replay({ config, visits }) {
     p.legDarts += result.dartsUsed;
     p.left = result.left;
     p.last = result.bust ? 'Bust' : result.scored;
+    p.recent = [...p.recent, p.last].slice(-4); // the last four this leg, oldest first
     p.highest = Math.max(p.highest, result.scored);
     if (result.scored === 180) p.ton80s++;
     else if (result.scored >= 140) p.ton40s++;
@@ -132,7 +133,7 @@ export function replay({ config, visits }) {
       else {
         state.leg++;
         state.turn = (state.leg - 1) % players.length; // the throw alternates by leg
-        for (const q of players) Object.assign(q, { left: start, legDarts: 0, last: null });
+        for (const q of players) Object.assign(q, { left: start, legDarts: 0, last: null, recent: [] });
       }
     }
   }
