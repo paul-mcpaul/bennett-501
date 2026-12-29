@@ -151,3 +151,25 @@ footer i { font: 700 1.15rem/24px var(--num); }
 .alarm em { font-style: normal; font-size: 1.05rem; }
 @keyframes alarm { 25%, 75% { transform: translateX(-8px); } 50% { transform: translateX(8px); } }
 @media (prefers-reduced-motion: reduce) { .alarm { animation: none; } }
+
+/* The font's own ink is purple; these are the board's colours. */
+@font-palette-values --board { font-family: "Bitcount Grid Single Ink"; override-colors: 0 #ff5a45, 1 #f1e6cd, 2 #f1e6cd, 3 #58cf98, 4 #f1e6cd, 5 #f1e6cd, 6 #ff5a45, 7 #f1e6cd, 8 #f1e6cd, 9 #58cf98, 10 #f1e6cd, 11 #f1e6cd, 12 #f1e6cd, 13 #f1e6cd, 14 #f1e6cd, 15 #f1e6cd, 16 #f1e6cd, 17 #ff5a45, 18 #58cf98, 19 #f1e6cd, 21 #f1e6cd, 22 #ff5a45, 23 #f1e6cd, 24 #58cf98; }
+.title { font: 400 clamp(2.6rem, 13vw, 4rem)/1 "Bitcount Grid Single Ink", var(--num); font-palette: --board; }
+.rules { color: var(--dim); }
+
+/* Cricket */
+.points { flex: 1 1 auto; }
+.points .card strong { font-size: clamp(1.7rem, 6dvh, 3.2rem); }
+.cricket { display: flex; flex-direction: column; gap: 5px; flex: 4 1 290px; }
+.target { flex: 1; display: grid; gap: 5px; grid-template-columns: repeat(var(--players), minmax(26px, 60px)) repeat(3, minmax(56px, 1fr)); }
+.target button { font: 600 1.35rem/1 var(--num); padding: 0; }
+.target [data-v^="2,"] { background: #7a2a21; } .target [data-v^="3,"] { background: #1b5a3e; }
+.target .off { background: var(--panel); border: 1px solid var(--line); }
+.mark { display: grid; place-items: center; border-radius: 8px; background: var(--panel); min-width: 0; }
+.mark svg { width: min(26px, 90%); stroke-width: 3; }
+.mark.now { background: var(--cream); color: var(--ink); }
+.mark.closed { color: var(--bright); } .mark.now.closed { color: var(--green); }
+.dead { opacity: .4; }
+.heads { flex: none; font-size: .75rem; line-height: 1.2; color: var(--dim); text-align: center; }
+.heads span { overflow: hidden; } .heads .now { color: var(--cream); font-weight: 700; } .heads i { font-style: normal; }
+@media (max-height: 600px) { .cricket { flex-basis: 280px; } .points small { display: none; } .points .card strong { font-size: 1.6rem; } }

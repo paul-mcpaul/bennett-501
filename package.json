@@ -10,8 +10,11 @@
     "build": "vite build",
     "test": "node --test"
   },
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "devDependencies": {
+    "@fontsource/bitcount-grid-single-ink": "^6.0.2",
     "@vitejs/plugin-basic-ssl": "^2.3.0",
     "vite": "^8.4.6"
   }

@@ -1,4 +1,6 @@
+import '@fontsource/bitcount-grid-single-ink/400.css';
 import { average, checkout, dartLabel, dartValue, replay, scoreVisit } from './engine.js';
+import { TARGETS, isDead, marksPerRound, replayCricket } from './cricket.js';
 import { parseAlternatives, parseDartCount, tooBig } from './voice-parse.js';
 import { bing, buzz, createListener, hush, readyBing, say, voiceProblem } from './voice.js';
 import { store } from './store.js';
@@ -12,7 +14,7 @@ const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2
 const nameOf = (names, i) => names[i].trim() || `Player ${i + 1}`;
 
 let screen = 'setup'; // setup | play | history
-let setup = { players: ['', ''], start: 501, doubleOut: true, legsToWin: 3 };
+let setup = { players: ['', ''], game: 'x01', start: 501, doubleOut: true, legsToWin: 3 };
 let prefs = { mode: 'total', caller: true };
 let match = null;
 let state = null;
@@ -38,6 +40,13 @@ const listener = createListener({
 
 // ---------- match ----------
 
+// Matches saved before Cricket was added don't name their game: they're X01.
+const isCricket = (config = match.config) => config.game === 'cricket';
+const replayMatch = (m) => (isCricket(m.config) ? replayCricket(m) : replay(m));
+const gameName = (config) => (isCricket(config) ? 'Cricket' : config.start);
+const byDart = () => isCricket() || prefs.mode === 'darts';
+const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
 function startMatch(config) {
   match = { id: newId(), createdAt: new Date().toISOString(), config, visits: [] };
   openMatch();
@@ -45,7 +54,7 @@ function startMatch(config) {
 }
 
 function openMatch() {
-  state = replay(match);
+  state = replayMatch(match);
   screen = 'play';
   notice = null;
   alarm = null;
@@ -76,6 +85,7 @@ const current = () => state.players[state.turn];
 
 function submit(visit) {
   if (state.winner !== null) return;
+  if (isCricket()) return submitCricket(visit);
   const { doubleOut } = match.config;
   const p = current();
   const result = scoreVisit(p.left, doubleOut, visit);
@@ -92,7 +102,7 @@ function submit(visit) {
 
   listener.cancel();
   match.visits.push(visit);
-  state = replay(match);
+  state = replayMatch(match);
   clearEntry();
   keep();
   navigator.vibrate?.(result.bust ? [60, 60, 60] : 25);
@@ -105,8 +115,33 @@ function submit(visit) {
     `${result.bust ? 'Bust' : result.scored || 'No score'}.${need}`);
 }
 
+function submitCricket(visit) {
+  if (visit.total !== undefined) return reject('Say each dart', `Heard “${visit.total}”. Cricket needs every dart, like “treble twenty, nineteen, miss”.`);
+  const p = current();
+  const thrown = visit.darts ?? []; // "no score" is three misses
+  listener.cancel();
+  match.visits.push({ darts: thrown });
+  state = replayMatch(match);
+  clearEntry();
+  keep();
+  navigator.vibrate?.(25);
+
+  const { marks, points, finished } = state.lastResult;
+  if (state.winner !== null) return tell('', null, `Game shot, and the match, ${p.name}!`);
+  if (finished) return tell(`Game shot! ${p.name} wins the leg`, 'good', `Game shot, ${p.name}. ${current().name} to throw first.`);
+  const result = marks ? `${count(marks, 'mark')}${points ? `, ${count(points, 'point')}` : ''}` : 'No marks';
+  tell(`${p.name}: ${result}`, marks ? 'good' : 'quiet', `${result}. ${current().name} to throw.`);
+}
+
 function addDarts(more) {
   if (state.winner !== null) return;
+  if (isCricket()) {
+    for (const d of more) {
+      darts.push(d);
+      if (darts.length === 3 || replayCricket(match, darts).wonLeg) return submit({ darts: [...darts] });
+    }
+    return render();
+  }
   const { doubleOut } = match.config;
   for (const d of more) {
     darts.push(d);
@@ -125,7 +160,7 @@ function undo() {
   if (!match.visits.length) return;
   listener.cancel();
   match.visits.pop();
-  state = replay(match);
+  state = replayMatch(match);
   keep();
   tell(`Undone. ${current().name} to throw again`, 'good', `Undone. ${current().name} to throw.`);
 }
@@ -159,7 +194,7 @@ function tell(text, tone, spoken) {
 function heard(texts) {
   if (screen !== 'play' || leaving) return render();
   if (!texts.length) return reject('Nothing heard', 'Hold the button down while you speak, then let go.');
-  const command = parseAlternatives(texts, { dartMode: prefs.mode === 'darts' });
+  const command = parseAlternatives(texts, { dartMode: byDart() });
   if (finishing !== null && !['undo', 'correct', 'bust'].includes(command?.type)) {
     const n = texts.map(parseDartCount).find(Boolean);
     const least = checkout(current().left, match.config.doubleOut).length;
@@ -168,7 +203,7 @@ function heard(texts) {
       : `Heard “${texts[0]}”. Say one, two or three.`);
   }
   if (!command) {
-    const big = tooBig(texts);
+    const big = !isCricket() && tooBig(texts);
     return big ? reject('Over 180', `Heard “${big}”. The most three darts can score is 180.`)
       : reject('Not a score', `Heard “${texts[0]}”.`);
   }
@@ -179,19 +214,23 @@ function run(command) {
   if (command.type === 'undo') return undo();
   if (state.winner !== null) return render();
   if (command.type === 'correct') {
-    if (finishing === null && !darts.length && match.visits.length) {
-      match.visits.pop();
-      state = replay(match);
-      keep();
-    }
+    const before = [...match.visits];
+    if (finishing === null && !darts.length) match.visits.pop();
+    state = replayMatch(match);
     clearEntry();
-    return run(command.then);
+    run(command.then);
+    if (alarm) { // the new score was turned down, so the old one stands
+      match.visits = before;
+      state = replayMatch(match);
+      render();
+    }
+    return keep();
   }
   if (command.type === 'bust') return submit({ bust: true });
   if (command.type === 'enter') return enter();
   if (command.type === 'total') return submit({ total: command.total });
   // Fewer than three darts: show them, and wait for the rest.
-  if (prefs.mode !== 'darts') { clearEntry(); setPref('mode', 'darts'); }
+  if (!byDart()) { clearEntry(); setPref('mode', 'darts'); }
   finishing = null;
   addDarts(command.darts);
 }
@@ -218,6 +257,7 @@ function releaseMic() {
 // ---------- actions ----------
 
 function enter() {
+  if (isCricket()) return submit({ darts: [...darts] });
   if (darts.length) return submit({ darts: [...darts] });
   if (entry) return submit({ total: Number(entry) });
 }
@@ -237,10 +277,12 @@ const actions = {
   start: () => {
     const players = setup.players.map((_, i) => nameOf(setup.players, i));
     store.saveSettings({ prefs, setup });
-    startMatch({ ...setup, players });
+    const { game, start, doubleOut, legsToWin } = setup;
+    startMatch(game === 'cricket' ? { game, legsToWin, players } : { game, start, doubleOut, legsToWin, players });
   },
   resume: () => openMatch(),
   set: (v, el) => { setup[el.dataset.key] = JSON.parse(v); render(); },
+  game: (v) => { setup.game = v === 'cricket' ? v : 'x01'; if (v !== 'cricket') setup.start = Number(v); render(); },
   legs: (v) => { setup.legsToWin = Math.min(15, Math.max(1, setup.legsToWin + Number(v))); render(); },
   addPlayer: () => { setup.players.push(''); render(); app.querySelectorAll('.names input')[setup.players.length - 1].focus(); },
   removePlayer: (v) => { setup.players.splice(Number(v), 1); render(); },
@@ -265,6 +307,7 @@ const actions = {
   enter,
   mult: (v) => { multiplier = multiplier === Number(v) ? 1 : Number(v); render(); },
   dart: (v) => { notice = null; addDarts([{ m: multiplier, n: Number(v) }]); },
+  hit: (v) => { notice = null; const [m, n] = v.split(',').map(Number); addDarts([{ m, n }]); },
   bull: (v) => { notice = null; addDarts([{ m: Number(v), n: 25 }]); },
   miss: () => { notice = null; addDarts([{ m: 0, n: 0 }]); },
   finish: (v) => answerFinish(Number(v)),
@@ -306,7 +349,7 @@ document.addEventListener('keydown', (e) => {
   if (screen !== 'play' || leaving || state.winner !== null || e.metaKey || e.ctrlKey) return;
   if (alarm) clearAlarm();
   if (finishing !== null) { if (/^[123]$/.test(e.key)) answerFinish(Number(e.key)); return; }
-  if (prefs.mode === 'total' && /^\d$/.test(e.key)) actions.digit(e.key);
+  if (!byDart() && /^\d$/.test(e.key)) actions.digit(e.key);
   else if (e.key === 'Enter' && !e.target.closest('button')) enter();
   else if (e.key === 'Backspace') actions.back();
 });
@@ -337,16 +380,18 @@ const choice = (key, options) => `<div class="choice">${options.map(([value, lab
 function setupScreen() {
   const resumable = match && state && state.winner === null;
   return `<div class="page">
-    <h1>Darts Scorer</h1>
-    ${resumable ? `<button class="resume" data-do="resume"><b>Carry on</b><span>${state.players.map((p) => `${esc(p.name)} ${p.left}`).join(' · ')}</span></button>` : ''}
+    <h1 class="title">Bennett 501</h1>
+    ${resumable ? `<button class="resume" data-do="resume"><b>Carry on</b><span>${state.players.map((p) => `${esc(p.name)} ${isCricket() ? p.score : p.left}`).join(' · ')}</span></button>` : ''}
     <section><h2>Players</h2>
       <div class="names">${setup.players.map((name, i) => `<div>
         <input data-player="${i}" value="${esc(name)}" placeholder="Player ${i + 1}" aria-label="Player ${i + 1} name" maxlength="16" autocomplete="off" autocapitalize="words" enterkeyhint="done">
         ${setup.players.length > 1 ? `<button data-do="removePlayer" data-v="${i}" aria-label="Remove player ${i + 1}">✕</button>` : ''}</div>`).join('')}</div>
       ${setup.players.length < MAX_PLAYERS ? '<button class="add" data-do="addPlayer">Add a player</button>' : ''}
     </section>
-    <section><h2>Start from</h2>${choice('start', [[301, '301'], [501, '501'], [701, '701']])}</section>
-    <section><h2>Finish on</h2>${choice('doubleOut', [[true, 'A double'], [false, 'Anything']])}</section>
+    <section><h2>Game</h2><div class="choice games">${[301, 501, 701, 'cricket'].map((g) => `<button data-do="game" data-v="${g}"
+      aria-pressed="${setup.game === 'cricket' ? g === 'cricket' : setup.start === g}">${g === 'cricket' ? 'Cricket' : g}</button>`).join('')}</div></section>
+    ${setup.game === 'cricket' ? '<p class="rules">Hit 15 to 20 and the bull three times each to close them. Extra hits score points until everyone has closed that number. Close the lot without being behind on points to win.</p>'
+    : `<section><h2>Finish on</h2>${choice('doubleOut', [[true, 'A double'], [false, 'Anything']])}</section>`}
     <section><h2>Legs to win</h2><div class="stepper">
       <button data-do="legs" data-v="-1" aria-label="Fewer legs" ${setup.legsToWin === 1 ? 'disabled' : ''}>−</button>
       <output>${setup.legsToWin}</output>
@@ -359,20 +404,24 @@ function setupScreen() {
 function historyScreen() {
   return `<div class="page"><header class="bar"><button class="icon" data-do="home" aria-label="Back">${ICON.back}</button><h1>Past matches</h1></header>
     ${history.length ? history.map((m) => {
-    const s = replay(m);
+    const s = replayMatch(m);
     return `<article><h2>${esc(s.players[s.winner].name)} won</h2>
-      <p>${m.config.start} · first to ${m.config.legsToWin} · ${new Date(m.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</p>${stats(s)}</article>`;
+      <p>${gameName(m.config)} · first to ${m.config.legsToWin} · ${new Date(m.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</p>${stats(s, m.config)}</article>`;
   }).join('') : '<p class="empty">Finished matches are kept here, on this phone.</p>'}</div>`;
 }
 
-const stats = (s) => `<div class="scroll"><table><thead><tr><th></th>${s.players.map((p) => `<th>${esc(p.name)}</th>`).join('')}</tr></thead><tbody>
-  ${[['Legs', (p) => p.legs], ['Average', (p) => average(p).toFixed(1)], ['Best leg', (p) => (p.bestLeg ? `${p.bestLeg} darts` : '–')],
-    ['High finish', (p) => p.highFinish || '–'], ['Highest', (p) => p.highest], ['180s', (p) => p.ton80s], ['140+', (p) => p.ton40s], ['100+', (p) => p.tons]]
+const bestLeg = ['Best leg', (p) => (p.bestLeg ? `${p.bestLeg} darts` : '–')];
+const X01_STATS = [['Legs', (p) => p.legs], ['Average', (p) => average(p).toFixed(1)], bestLeg, ['High finish', (p) => p.highFinish || '–'],
+  ['Highest', (p) => p.highest], ['180s', (p) => p.ton80s], ['140+', (p) => p.ton40s], ['100+', (p) => p.tons]];
+const CRICKET_STATS = [['Legs', (p) => p.legs], ['Marks a round', (p) => marksPerRound(p).toFixed(2)], ['Best round', (p) => count(p.bestRound, 'mark')], bestLeg];
+
+const stats = (s, config) => `<div class="scroll"><table><thead><tr><th></th>${s.players.map((p) => `<th>${esc(p.name)}</th>`).join('')}</tr></thead><tbody>
+  ${(isCricket(config) ? CRICKET_STATS : X01_STATS)
     .map(([label, f]) => `<tr><th>${label}</th>${s.players.map((p) => `<td>${f(p)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 
 function wonScreen() {
   return `<div class="page won"><p class="shot">Game shot</p><h1>${esc(state.players[state.winner].name)} wins</h1>
-    ${stats(state)}
+    ${stats(state, match.config)}
     <div class="foot"><button class="primary" data-do="rematch">Rematch</button>
     <div class="pair"><button data-do="undo">Undo last score</button><button data-do="home">New match</button></div></div></div>`;
 }
@@ -383,7 +432,7 @@ function statusLine() {
   const mic = listener.state;
   if (mic === 'wait') return '<p class="status quiet">Opening the microphone…</p>';
   if (mic === 'checking') return '<p class="status quiet">Checking…</p>';
-  if (mic) return `<p class="status listening">Listening. Say “${prefs.mode === 'darts' ? 'T20, 5, 1' : 'one forty'}”, let go</p>`;
+  if (mic) return `<p class="status listening">Listening. Say “${isCricket() ? 'T20, 19, miss' : byDart() ? 'T20, 5, 1' : 'one forty'}”, let go</p>`;
   return `<p class="status quiet">${esc(current().name)} to throw</p>`;
 }
 
@@ -405,36 +454,58 @@ function paintVoice() {
   mic.querySelector('span').textContent = micLabel();
 }
 
+const slots = () => `<div class="slots">${[0, 1, 2].map((i) => `<span class="${darts[i] ? 'in' : ''}">${darts[i] ? dartLabel(darts[i]) : ''}</span>`).join('')}</div>`;
+
+const card = (q, i, score, small) => `<div class="card ${i === state.turn ? 'now' : ''}" ${i === state.turn ? 'aria-current="true"' : ''}>
+  <div class="who"><b>${esc(q.name)}</b><span aria-label="${q.legs} legs">${q.legs}</span></div><strong>${score}</strong><small>${small}</small></div>`;
+
+function x01Board() {
+  const soFar = darts.reduce((sum, d) => sum + dartValue(d), 0);
+  const route = checkout(current().left - soFar, match.config.doubleOut, 3 - darts.length);
+  return `<div class="board n${state.players.length}">${state.players.map((q, i) => card(q, i, q.left - (i === state.turn ? soFar : 0),
+    [q.last !== null && state.players.length < 3 && `Last ${q.last}`, `Avg ${average(q).toFixed(1)}`].filter(Boolean).join(' · '))).join('')}</div>
+    <p class="route">${route ? route.map((d) => `<span>${dartLabel(d)}</span>`).join('') : ''}</p>
+    <div class="entry" aria-live="polite">${BARS}${statusLine()}
+      ${byDart() ? slots() : `<output class="${entry ? '' : 'none'}">${entry || '0'}</output>`}</div>
+    ${finishing !== null ? finishPad() : byDart() ? dartPad() : totalPad()}`;
+}
+
+// Cricket's scoreboard is also its keypad: each number's marks sit beside its buttons.
+const MARKS = ['', '<path d="M19 5 5 19"/>', '<path d="M19 5 5 19M5 5l14 14"/>', '<path d="M17 7 7 17M7 7l10 10"/><circle cx="12" cy="12" r="10"/>'];
+const shortName = (name, i) => (/^Player \d$/.test(name) ? `P${i + 1}` : esc([...name].slice(0, 3).join('')));
+
+function cricketBoard() {
+  const live = replayCricket(match, darts);
+  const row = (n) => `<div class="target ${isDead(live, n) ? 'dead' : ''}">${live.players.map((q, i) => `<span class="mark ${i === live.turn ? 'now' : ''} ${q.marks[n] === 3 ? 'closed' : ''}"
+      role="img" aria-label="${esc(q.name)}, ${n === 25 ? 'bull' : n}: ${q.marks[n] === 3 ? 'closed' : count(q.marks[n], 'mark')}"><svg viewBox="0 0 24 24" aria-hidden="true">${MARKS[q.marks[n]]}</svg></span>`).join('')}
+    ${n === 25 ? '<button data-do="hit" data-v="1,25">25</button><button data-do="hit" data-v="2,25">Bull</button><button class="off" data-do="miss">Miss</button>'
+    : [1, 2, 3].map((m) => `<button data-do="hit" data-v="${m},${n}">${['', '', 'D', 'T'][m]}${n}</button>`).join('')}</div>`;
+  return `<div class="board points n${live.players.length}">${live.players.map((q, i) => card(q, i, q.score,
+    `${q.last !== null && live.players.length < 3 ? `Last ${count(q.last, 'mark')} · ` : ''}${marksPerRound(q).toFixed(1)} a round`)).join('')}</div>
+    <div class="entry" aria-live="polite">${BARS}${statusLine()}${slots()}</div>
+    <div class="cricket" style="--players:${live.players.length}">
+      <div class="target heads" aria-hidden="true">${live.players.map((q, i) => `<span class="${i === live.turn ? 'now' : ''}">${shortName(q.name, i)}</span>`).join('')}<i>Single</i><i>Double</i><i>Treble</i></div>
+      ${TARGETS.map(row).join('')}</div>`;
+}
+
 function playScreen() {
   const { config } = match;
-  const p = current();
-  const soFar = darts.reduce((sum, d) => sum + dartValue(d), 0);
-  const route = checkout(p.left - soFar, config.doubleOut, 3 - darts.length);
-  const byDart = prefs.mode === 'darts';
-
-  const pad = finishing !== null ? finishPad() : byDart ? dartPad() : totalPad();
+  const third = isCricket() ? `<button class="go" data-do="enter">${darts.length ? '<i>Enter</i>' : '<i>0</i><span>No score</span>'}</button>`
+    : `<button data-do="mode" data-v="${byDart() ? 'total' : 'darts'}"><i>${byDart() ? '123' : 'T20'}</i><span>${byDart() ? 'By total' : 'By dart'}</span></button>`;
   return `<div class="play ${micState()}">
     <header class="bar">
       <button class="icon" data-do="leave" aria-label="Leave match">${ICON.back}</button>
-      <p>${config.start} · leg ${state.leg} · first to ${config.legsToWin}</p>
+      <p>${gameName(config)} · leg ${state.leg} · first to ${config.legsToWin}</p>
       <button class="icon" data-do="caller" aria-pressed="${prefs.caller}" aria-label="Caller voice">${prefs.caller ? ICON.sound : ICON.muted}</button>
     </header>
-    <div class="board n${state.players.length}">${state.players.map((q, i) => `<div class="card ${i === state.turn ? 'now' : ''}" ${i === state.turn ? 'aria-current="true"' : ''}>
-      <div class="who"><b>${esc(q.name)}</b><span aria-label="${q.legs} legs">${q.legs}</span></div>
-      <strong>${q.left - (i === state.turn ? soFar : 0)}</strong>
-      <small>${[q.last !== null && state.players.length < 3 && `Last ${q.last}`, `Avg ${average(q).toFixed(1)}`].filter(Boolean).join(' · ')}</small></div>`).join('')}</div>
-    <p class="route">${route ? route.map((d) => `<span>${dartLabel(d)}</span>`).join('') : ''}</p>
-    <div class="entry" aria-live="polite">${BARS}${statusLine()}
-      ${byDart ? `<div class="slots">${[0, 1, 2].map((i) => `<span class="${darts[i] ? 'in' : ''}">${darts[i] ? dartLabel(darts[i]) : ''}</span>`).join('')}</div>`
-    : `<output class="${entry ? '' : 'none'}">${entry || '0'}</output>`}</div>
-    ${pad}
+    ${isCricket() ? cricketBoard() : x01Board()}
     <footer>
       <button data-do="undo" ${match.visits.length || darts.length || entry || finishing !== null ? '' : 'disabled'}>${ICON.undo}<span>Undo</span></button>
       <button class="mic">${ICON.mic}<span>${micLabel()}</span></button>
-      <button data-do="mode" data-v="${byDart ? 'total' : 'darts'}"><i>${byDart ? '123' : 'T20'}</i><span>${byDart ? 'By total' : 'By dart'}</span></button>
+      ${third}
     </footer>
     ${alarm ? `<button class="alarm" data-do="clearAlarm" role="alert"><b>${esc(alarm.title)}</b><span>${esc(alarm.detail)}</span>
-      <em>Nothing was scored. Hold the button to say it again, or tap here to type it.</em></button>` : ''}
+      <em>Nothing was scored. Hold the button to say it again, or tap here to enter it by hand.</em></button>` : ''}
     ${leaving ? `<div class="sheet"><div role="dialog" aria-label="Leave match"><h2>Leave this match?</h2>
       <button class="primary" data-do="stay">Keep playing</button><button data-do="home">Leave, and carry on later</button><button class="danger" data-do="abandon">Abandon match</button></div></div>` : ''}
   </div>`;
@@ -463,5 +534,5 @@ const saved = await store.getSettings();
 setup = { ...setup, ...saved.setup };
 prefs = { ...prefs, ...saved.prefs };
 match = await store.getCurrent();
-if (match) state = replay(match);
+if (match) state = replayMatch(match);
 render();

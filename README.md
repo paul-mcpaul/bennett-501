@@ -1,6 +1,6 @@
-# Darts Scorer
+# Bennett 501
 
-A phone-first scorer for 301, 501 and 701, with big touch keys and voice entry.
+A phone-first darts scorer for 301, 501, 701 and Cricket, with big touch keys and voice entry.
 
 ## Run it
 
@@ -34,9 +34,15 @@ message shows what was heard, with a low buzz.
 Recognition is the browser's own (Safari on iPhone, Chrome on Android), so
 audio may be handled by Apple or Google and may need an internet connection.
 
+## Cricket
+
+Standard scoring Cricket: 15 to 20 and the bull, three marks to close, extra
+marks score until every opponent has closed the number, and the winner must have
+closed everything without being behind on points. Say or tap every dart.
+
 ## How it's put together
 
-- `src/engine.js`: the rules. A match is its settings and a list of visits; everything else is worked out by replaying them.
+- `src/engine.js`: the 301/501/701 rules; `src/cricket.js`: the Cricket rules. A match is its settings and a list of visits; everything else is worked out by replaying them.
 - `src/voice-parse.js`: heard words to a score. `src/voice.js`: microphone and caller.
 - `src/store.js`: saving, in this phone's browser for now. Replace this file to move matches to AWS.
 - `src/main.js`, `src/style.css`: the screens.

@@ -45,3 +45,10 @@ test('spots a number over 180', () => {
   assert.equal(tooBig(['score 240.']), 240);
   for (const t of ['180', 'sixty', 'your round mate', 'treble 200']) assert.equal(tooBig([t]), null, t);
 });
+
+test('by dart: splits numbers the phone has run together', () => {
+  assert.equal(show(parseVoice('201918', { dartMode: true })), '20 19 18');
+  assert.equal(show(parseVoice('treble 2019', { dartMode: true })), 'T20 19');
+  assert.equal(parseVoice('201918'), null);
+  assert.equal(parseVoice('2051', { dartMode: true }), null);
+});

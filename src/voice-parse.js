@@ -68,6 +68,8 @@ function parseScore(clean, dartMode) {
     .split(' ')
     .filter((w) => !FILLER.has(w));
   if (words.length > 1) words = words.map((w) => SOUNDS_LIKE[w] ?? w);
+  // Phones run separate darts together: "20 19 18" can arrive as "201918".
+  if (dartMode) words = words.flatMap((w) => (/^((1\d|20|25)){2,3}$/.test(w) ? w.match(/\d\d/g) : w));
   if (!words.length) return null;
 
   const tokens = tokenise(words);
