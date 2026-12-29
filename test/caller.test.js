@@ -20,3 +20,8 @@ test('a poor voice is better than none', () => {
   assert.equal(rankVoices([v('Eddy')]).length, 1);
   assert.deepEqual(rankVoices([]), []);
 });
+
+test('the same voice in two qualities is listed once, as the better one', () => {
+  const ranked = rankVoices([v('Daniel', 'en-GB', 'com.apple.voice.super-compact.en-GB.Daniel'), v('Daniel', 'en-GB', 'com.apple.voice.compact.en-GB.Daniel')]);
+  assert.deepEqual(ranked.map((x) => x.voiceURI), ['com.apple.voice.compact.en-GB.Daniel']);
+});

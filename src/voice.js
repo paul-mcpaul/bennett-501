@@ -285,8 +285,18 @@ const synth = window.speechSynthesis;
 /** The phone's better English voices, best first. The list can arrive late: see onVoices. */
 export const voices = () => rankVoices(synth?.getVoices?.() ?? []);
 export function onVoices(changed) {
-  synth?.addEventListener?.('voiceschanged', changed);
-  if (PHONE_TEST) setTimeout(() => log('voices', (synth?.getVoices() ?? []).filter((v) => /^en/i.test(v.lang)).map((v) => `${v.name}|${v.lang}|${v.voiceURI}`)), 3000);
+  if (!synth) return;
+  synth.addEventListener?.('voiceschanged', changed);
+  // Safari starts with an empty list and doesn't always say when it fills: ask now, and keep looking.
+  let tries = 0;
+  const look = () => {
+    const all = synth.getVoices();
+    if (all.length || ++tries > 40) {
+      log('voices', `${all.length} after ${tries} tries`, all.filter((v) => /^en/i.test(v.lang)).map((v) => `${v.name}|${v.lang}|${v.voiceURI}`));
+      if (all.length) changed();
+    } else setTimeout(look, 500);
+  };
+  look();
 }
 
 /** Calls something out, once the closing bing has finished, in the chosen voice or the best there is. */

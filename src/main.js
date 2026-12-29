@@ -423,11 +423,10 @@ function callerScreen() {
     <section><h2>Tap a voice to hear it</h2>${list.length ? `<div class="voices">${list.map((v) => {
       const { name, detail } = describeVoice(v);
       return `<button data-do="voice" data-v="${esc(v.voiceURI)}" aria-pressed="${v === chosen}"><b>${esc(name)}</b><span>${detail}</span></button>`;
-    }).join('')}</div>` : '<p class="empty">This phone hasn’t offered any English voices.</p>'}</section>
+    }).join('')}</div>` : '<p class="empty">No voices yet. Give it a few seconds; if none appear, the phone’s own default is used.</p>'}</section>
     <p class="rules">These are the voices on this phone. On an iPhone you can download better ones in Settings, Accessibility, under the spoken content or read and speak section; whether Safari then offers them depends on the iPhone.</p>
   </div>`;
 }
-onVoices(() => { if (screen === 'caller') render(); });
 
 function historyScreen() {
   return `<div class="page"><header class="bar"><button class="icon" data-do="home" aria-label="Back">${ICON.back}</button><h1>Past matches</h1></header>
@@ -570,3 +569,4 @@ prefs = { ...prefs, ...saved.prefs };
 match = await store.getCurrent();
 if (match) state = replayMatch(match);
 render();
+onVoices(() => { if (screen === 'caller') render(); }); // the list can arrive late

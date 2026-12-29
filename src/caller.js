@@ -26,11 +26,12 @@ function score(v) {
   return accent + (FINE.test(described) ? 50 : 0) + (/google|online/i.test(described) ? 30 : 0) - (/super-compact/i.test(described) ? 20 : 0);
 }
 
-/** The English voices worth offering, best first. */
+/** The English voices worth offering, best first. An iPhone lists some twice, in two qualities: keep the better. */
 export function rankVoices(voices) {
   const english = voices.filter((v) => /^en\b/i.test(langOf(v)));
   const good = english.filter((v) => !POOR.test(v.name));
-  return (good.length ? good : english).sort((a, b) => score(b) - score(a)).slice(0, 12);
+  return (good.length ? good : english).sort((a, b) => score(b) - score(a))
+    .filter((v, i, all) => all.findIndex((w) => w.name === v.name && w.lang === v.lang) === i).slice(0, 12);
 }
 
 export function describeVoice(v) {
