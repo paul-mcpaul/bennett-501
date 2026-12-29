@@ -1,6 +1,6 @@
 import { average, checkout, dartLabel, dartValue, replay, scoreVisit } from './engine.js';
-import { parseAlternatives, parseDartCount } from './voice-parse.js';
-import { bing, createListener, hush, readyBing, say, voiceProblem } from './voice.js';
+import { parseAlternatives, parseDartCount, tooBig } from './voice-parse.js';
+import { bing, buzz, createListener, hush, readyBing, say, voiceProblem } from './voice.js';
 import { store } from './store.js';
 
 const app = document.getElementById('app');
@@ -23,6 +23,8 @@ let multiplier = 1;
 let finishing = null; // a finishing total waiting for "how many darts?"
 let notice = null; // { text, tone }
 let interim = '';
+let alarm = null; // { title, detail }: a score that didn't go in, shown large
+let alarmTimer;
 let leaving = false;
 let wakeLock = null;
 
@@ -46,6 +48,7 @@ function openMatch() {
   state = replay(match);
   screen = 'play';
   notice = null;
+  alarm = null;
   leaving = false;
   clearEntry();
   keepAwake();
@@ -78,7 +81,7 @@ function submit(visit) {
   const result = scoreVisit(p.left, doubleOut, visit);
   if (result.error) {
     clearEntry();
-    return tell(result.error, 'bad', result.error);
+    return reject(visit.total > 180 ? 'Over 180' : `Not ${visit.total}`, result.error);
   }
   // A typed or spoken total doesn't say which dart finished, so ask, unless only the third could have.
   if (result.finished && !visit.darts && !visit.dartsUsed && checkout(p.left, doubleOut).length < 3) {
@@ -115,6 +118,8 @@ function addDarts(more) {
 }
 
 function undo() {
+  // The score in the message never went in, so there's nothing of it to undo.
+  if (alarm) return clearAlarm();
   if (finishing !== null || entry) { clearEntry(); notice = null; return render(); }
   if (darts.length) { darts.pop(); return render(); }
   if (!match.visits.length) return;
@@ -125,7 +130,25 @@ function undo() {
   tell(`Undone. ${current().name} to throw again`, 'good', `Undone. ${current().name} to throw.`);
 }
 
+// Something wasn't scored: say so loudly enough to notice from the oche.
+function reject(title, detail) {
+  alarm = { title, detail };
+  notice = null;
+  clearTimeout(alarmTimer);
+  alarmTimer = setTimeout(clearAlarm, 8000);
+  render();
+  readyBing();
+  buzz();
+  navigator.vibrate?.([120, 80, 120]);
+}
+function clearAlarm() {
+  clearTimeout(alarmTimer);
+  alarm = null;
+  app.querySelector('.alarm')?.remove(); // not a redraw: that could swallow a tap
+}
+
 function tell(text, tone, spoken) {
+  alarm = null;
   notice = text ? { text, tone } : null;
   render();
   if (prefs.caller && spoken) say(spoken);
@@ -135,18 +158,19 @@ function tell(text, tone, spoken) {
 
 function heard(texts) {
   if (screen !== 'play' || leaving) return render();
-  if (!texts.length) {
-    notice = { text: 'Nothing heard. Hold the button down while you speak', tone: 'quiet' };
-    return render();
-  }
-  if (finishing !== null) {
-    const n = texts.map(parseDartCount).find(Boolean);
-    if (n) return answerFinish(n);
-  }
+  if (!texts.length) return reject('Nothing heard', 'Hold the button down while you speak, then let go.');
   const command = parseAlternatives(texts, { dartMode: prefs.mode === 'darts' });
+  if (finishing !== null && !['undo', 'correct', 'bust'].includes(command?.type)) {
+    const n = texts.map(parseDartCount).find(Boolean);
+    const least = checkout(current().left, match.config.doubleOut).length;
+    if (n >= least) return answerFinish(n);
+    return reject('How many darts?', n ? `${finishing} takes at least ${least} darts. Say ${least === 3 ? 'three' : 'two or three'}.`
+      : `Heard “${texts[0]}”. Say one, two or three.`);
+  }
   if (!command) {
-    notice = { text: `Heard “${texts[0]}”. Not a score, try again`, tone: 'quiet' };
-    return render();
+    const big = tooBig(texts);
+    return big ? reject('Over 180', `Heard “${big}”. The most three darts can score is 180.`)
+      : reject('Not a score', `Heard “${texts[0]}”.`);
   }
   run(command);
 }
@@ -178,6 +202,7 @@ function pressMic(button) {
   if (problem) { notice = { text: problem, tone: 'bad' }; return render(); }
   notice = null;
   interim = '';
+  clearAlarm();
   hush();
   // A redraw can replace the button mid-hold; the finger lifting is then only
   // reported to the old one, so listen there as well as on the window.
@@ -244,6 +269,7 @@ const actions = {
   miss: () => { notice = null; addDarts([{ m: 0, n: 0 }]); },
   finish: (v) => answerFinish(Number(v)),
   undo,
+  clearAlarm,
   mode: (v) => { if (prefs.mode !== v) { clearEntry(); setPref('mode', v); } render(); },
   caller: () => { setPref('caller', !prefs.caller); if (!prefs.caller) hush(); render(); },
 };
@@ -278,6 +304,7 @@ app.addEventListener('keydown', (e) => {
 app.addEventListener('keyup', (e) => { if ([' ', 'Enter'].includes(e.key)) releaseMic(); });
 document.addEventListener('keydown', (e) => {
   if (screen !== 'play' || leaving || state.winner !== null || e.metaKey || e.ctrlKey) return;
+  if (alarm) clearAlarm();
   if (finishing !== null) { if (/^[123]$/.test(e.key)) answerFinish(Number(e.key)); return; }
   if (prefs.mode === 'total' && /^\d$/.test(e.key)) actions.digit(e.key);
   else if (e.key === 'Enter' && !e.target.closest('button')) enter();
@@ -406,6 +433,8 @@ function playScreen() {
       <button class="mic">${ICON.mic}<span>${micLabel()}</span></button>
       <button data-do="mode" data-v="${byDart ? 'total' : 'darts'}"><i>${byDart ? '123' : 'T20'}</i><span>${byDart ? 'By total' : 'By dart'}</span></button>
     </footer>
+    ${alarm ? `<button class="alarm" data-do="clearAlarm" role="alert"><b>${esc(alarm.title)}</b><span>${esc(alarm.detail)}</span>
+      <em>Nothing was scored. Hold the button to say it again, or tap here to type it.</em></button>` : ''}
     ${leaving ? `<div class="sheet"><div role="dialog" aria-label="Leave match"><h2>Leave this match?</h2>
       <button class="primary" data-do="stay">Keep playing</button><button data-do="home">Leave, and carry on later</button><button class="danger" data-do="abandon">Abandon match</button></div></div>` : ''}
   </div>`;

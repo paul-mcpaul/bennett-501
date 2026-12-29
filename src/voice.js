@@ -227,27 +227,31 @@ export function readyBing() {
   audio ??= new Audio();
   audio.resume().catch(() => {});
 }
-/** A short falling two-note bing: the microphone has closed. */
-export async function bing() {
+async function play(name, notes) {
   if (!audio) return;
   try {
     if (audio.state !== 'running') await Promise.race([audio.resume(), new Promise((r) => setTimeout(r, 200))]);
-    log('bing', audio.state);
+    log(name, audio.state);
     if (audio.state !== 'running') return;
-    const t = audio.currentTime;
-    for (const [freq, at] of [[1175, 0], [784, 0.09]]) {
+    for (const { freq, at, length, type = 'sine', volume = 0.4 } of notes) {
+      const t = audio.currentTime + at;
       const osc = audio.createOscillator();
       const gain = audio.createGain();
+      osc.type = type;
       osc.frequency.value = freq;
-      gain.gain.setValueAtTime(0.0001, t + at);
-      gain.gain.exponentialRampToValueAtTime(0.4, t + at + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + at + 0.2);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(volume, t + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + length);
       osc.connect(gain).connect(audio.destination);
-      osc.start(t + at);
-      osc.stop(t + at + 0.22);
+      osc.start(t);
+      osc.stop(t + length + 0.02);
     }
-  } catch (e) { log('bing failed', e.message); }
+  } catch (e) { log(name, 'failed', e.message); }
 }
+/** A short falling two-note bing: the microphone has closed. */
+export const bing = () => play('bing', [{ freq: 1175, at: 0, length: 0.2 }, { freq: 784, at: 0.09, length: 0.2 }]);
+/** Two low buzzes, after any bing: that score didn't go in. */
+export const buzz = () => play('buzz', [0.2, 0.5].map((at) => ({ freq: 165, at, length: 0.26, type: 'sawtooth', volume: 0.5 })));
 
 let speaking = 0;
 /** Calls something out, once the closing bing has finished. */

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dartLabel } from '../src/engine.js';
-import { parseAlternatives, parseDartCount, parseVoice } from '../src/voice-parse.js';
+import { parseAlternatives, parseDartCount, parseVoice, tooBig } from '../src/voice-parse.js';
 
 const show = (c) => (!c ? null : c.type === 'total' ? c.total : c.type === 'darts' ? c.darts.map(dartLabel).join(' ') : c.type === 'correct' ? `correct ${show(c.then)}` : c.type);
 
@@ -38,4 +38,10 @@ test('how many darts', () => {
   assert.equal(parseDartCount('to darts'), 2);
   assert.equal(parseDartCount('3'), 3);
   assert.equal(parseDartCount('four'), null);
+});
+
+test('spots a number over 180', () => {
+  assert.equal(tooBig(['181']), 181);
+  assert.equal(tooBig(['score 240.']), 240);
+  for (const t of ['180', 'sixty', 'your round mate', 'treble 200']) assert.equal(tooBig([t]), null, t);
 });

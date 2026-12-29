@@ -42,6 +42,15 @@ export function parseAlternatives(texts, options) {
   return null;
 }
 
+/** A number too big to be a score ("181", "score 240"), or null. */
+export function tooBig(texts) {
+  for (const text of texts) {
+    const words = text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter((w) => !FILLER.has(w));
+    if (words.length === 1 && /^\d+$/.test(words[0]) && Number(words[0]) > 180) return Number(words[0]);
+  }
+  return null;
+}
+
 /** "two", "2 darts", "to": the answer to "how many darts?" */
 export function parseDartCount(text) {
   const words = text.toLowerCase().replace(/[^a-z0-9 ]/g, '').split(/\s+/).filter((w) => w && !FILLER.has(w));

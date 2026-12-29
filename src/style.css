@@ -140,3 +140,14 @@ footer i { font: 700 1.15rem/24px var(--num); }
 .hearing .bars i:nth-child(2n) { animation-delay: -.25s; } .hearing .bars i:nth-child(3n) { animation-delay: -.4s; }
 @keyframes bar { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
 @media (prefers-reduced-motion: reduce) { .hearing .bars i { animation: none; } }
+
+/* A score that didn't go in: covers everything but the bottom row, so the microphone stays in reach */
+.play { position: relative; }
+.alarm { position: absolute; z-index: 1; inset: calc(env(safe-area-inset-top) + 50px) 8px calc(max(8px, env(safe-area-inset-bottom)) + 66px);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 20px;
+  background: var(--red); color: #fff; border-radius: 16px; text-align: center; overflow: hidden; animation: alarm .3s; }
+.alarm b { font: 700 clamp(3rem, 17vw, 5rem)/1 var(--num); }
+.alarm span { font-size: 1.5rem; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere; }
+.alarm em { font-style: normal; font-size: 1.05rem; }
+@keyframes alarm { 25%, 75% { transform: translateX(-8px); } 50% { transform: translateX(8px); } }
+@media (prefers-reduced-motion: reduce) { .alarm { animation: none; } }

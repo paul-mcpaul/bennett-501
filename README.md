@@ -29,7 +29,8 @@ while the button is held.
 | "undo" | takes back the last visit |
 | "correction, sixty" | replaces the last visit |
 
-Anything that isn't clearly a score is turned down, not guessed at.
+Anything that isn't clearly a score, or is over 180, isn't scored: a large red
+message shows what was heard, with a low buzz.
 Recognition is the browser's own (Safari on iPhone, Chrome on Android), so
 audio may be handled by Apple or Google and may need an internet connection.
 
