@@ -18,8 +18,8 @@ It has to be https, because phones only allow the microphone on a secure page.
 ## Voice
 
 Hold **Hold to speak**, say the score once the screen has a green frame, then let
-go. It bings as the microphone closes, and enters the score. It only listens
-while the button is held.
+go. Words reach the page a little after they're spoken, so it keeps listening for
+up to a couple of seconds until they settle, then bings and enters the score.
 
 | Say | Scores |
 | --- | --- |
@@ -39,6 +39,11 @@ audio may be handled by Apple or Google and may need an internet connection.
 Standard scoring Cricket: 15 to 20 and the bull, three marks to close, extra
 marks score until every opponent has closed the number, and the winner must have
 closed everything without being behind on points. Say or tap every dart.
+
+## Caller
+
+The phone's own text to speech. **Caller's voice** on the first screen picks the
+voice and speed; until then it uses the best British one the phone offers.
 
 ## How it's put together
 

@@ -1,5 +1,7 @@
 // Microphone (speech recognition) and caller (spoken scores), using what's
 // built into the phone's browser.
+import { rankVoices, spellOut } from './caller.js';
+
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
 // While testing with `npm run phone`, notes go to voice.log on the computer.
@@ -19,13 +21,18 @@ export const voiceProblem = () => {
 
 const START_LIMIT = 1500; // a start that hasn't taken by now never will
 const STOP_LIMIT = 2000; // how long to wait for the final words after letting go
-const TAIL = 250; // people let go a touch early, so catch the end of the word
+// Words reach the page well after they're spoken, and an iPhone throws away any
+// still on their way when told to stop. So after letting go, keep going until:
+const QUIET = 800; // nothing new for this long since the last words,
+const UNFINISHED = 1500; // or this long if they stop mid-score ("100 and"),
+const SILENT = 1900; // or this long with no words at all.
+const TAP = 300; // a hold shorter than this was only a tap
 const LONGEST = 20000; // in case the phone never reports the finger lifting
 
 /**
  * Push to talk: listens from press() to release(), then hands over what was
  * said. The words shown while speaking run behind ("40" on the way to "46"), so
- * after letting go it waits for the phone's final answer. Phones don't always
+ * after letting go it waits for them to settle. Phones don't always
  * report starting or stopping, so each step has a time limit.
  */
 export function createListener({ onHeard, onInterim, onChange, onError, onClose }) {
@@ -43,6 +50,8 @@ export function createListener({ onHeard, onInterim, onChange, onError, onClose 
   let retry;
   let tail;
   let longest;
+  let pressedAt = 0;
+  let changedAt = 0; // when the words last changed
 
   function enter(next, ms, onLimit) {
     phase = next;
@@ -79,10 +88,13 @@ export function createListener({ onHeard, onInterim, onChange, onError, onClose 
       if (!texts.length || !(held || awaiting)) return;
       fails = 0;
       hearing = true;
+      if (texts[0] !== pending?.[0]) changedAt = Date.now();
       pending = texts;
       if (result.isFinal) keepPhrase();
       onInterim(phrases()[0]);
-      if (result.isFinal && awaiting) complete();
+      if (!awaiting) return;
+      if (result.isFinal) complete();
+      else settle();
     });
     mine.onerror = current((e) => {
       log('  phone: error', e.error, e.message || '');
@@ -166,6 +178,7 @@ export function createListener({ onHeard, onInterim, onChange, onError, onClose 
     complete(); // a quick second press: settle the last one first
     log('pressed');
     held = true;
+    pressedAt = Date.now();
     said = [];
     pending = null;
     opened = false;
@@ -183,14 +196,28 @@ export function createListener({ onHeard, onInterim, onChange, onError, onClose 
     awaiting = true;
     clearTimeout(longest);
     clearTimeout(retry);
-    if (phase === 'starting') { abort(); return complete(); } // never opened: just a tap
+    if (phase === 'starting' || Date.now() - pressedAt < TAP) {
+      if (phase === 'starting') abort();
+      return complete();
+    }
     onChange();
-    tail = setTimeout(() => {
-      closeMic();
-      if (phase !== 'live') return complete();
-      enter('stopping', STOP_LIMIT, () => { complete(); if (phase !== 'idle') discard(); });
-      try { rec.stop(); } catch { complete(); }
-    }, TAIL);
+    settle();
+  }
+
+  // Let go: closes the microphone once the words have stopped changing.
+  function settle() {
+    clearTimeout(tail);
+    const words = phrases()[0];
+    if (!pending && said.length) return finish(); // already final
+    const wait = !words ? SILENT : /\b(and|hundred|single|double|treble|triple)$/i.test(words) ? UNFINISHED : QUIET;
+    tail = setTimeout(finish, Math.max(50, wait - (words ? Date.now() - changedAt : 0)));
+  }
+
+  function finish() {
+    closeMic();
+    if (phase !== 'live') return complete();
+    enter('stopping', STOP_LIMIT, () => { complete(); if (phase !== 'idle') discard(); });
+    try { rec.stop(); } catch { complete(); }
   }
 
   /** Stops at once and forgets what was said. */
@@ -254,18 +281,29 @@ export const bing = () => play('bing', [{ freq: 1175, at: 0, length: 0.2 }, { fr
 export const buzz = () => play('buzz', [0.2, 0.5].map((at) => ({ freq: 165, at, length: 0.26, type: 'sawtooth', volume: 0.5 })));
 
 let speaking = 0;
-/** Calls something out, once the closing bing has finished. */
-export function say(text) {
-  if (!('speechSynthesis' in window)) return;
+const synth = window.speechSynthesis;
+/** The phone's better English voices, best first. The list can arrive late: see onVoices. */
+export const voices = () => rankVoices(synth?.getVoices?.() ?? []);
+export function onVoices(changed) {
+  synth?.addEventListener?.('voiceschanged', changed);
+  if (PHONE_TEST) setTimeout(() => log('voices', (synth?.getVoices() ?? []).filter((v) => /^en/i.test(v.lang)).map((v) => `${v.name}|${v.lang}|${v.voiceURI}`)), 3000);
+}
+
+/** Calls something out, once the closing bing has finished, in the chosen voice or the best there is. */
+export function say(text, { voice: uri, rate = 1 } = {}) {
+  if (!synth) return;
   const id = ++speaking;
-  speechSynthesis.cancel();
-  log('caller says', text);
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'en-GB';
-  u.rate = 1.1;
-  setTimeout(() => { if (id === speaking) speechSynthesis.speak(u); }, 250);
+  synth.cancel();
+  const u = new SpeechSynthesisUtterance(spellOut(text));
+  const all = voices();
+  const voice = all.find((v) => v.voiceURI === uri) ?? all[0];
+  if (voice) u.voice = voice;
+  u.lang = voice?.lang ?? 'en-GB';
+  u.rate = rate;
+  log('caller says', text, voice?.voiceURI ?? 'default voice');
+  setTimeout(() => { if (id === speaking) synth.speak(u); }, 250);
 }
 export function hush() {
   speaking++;
-  window.speechSynthesis?.cancel();
+  synth?.cancel();
 }

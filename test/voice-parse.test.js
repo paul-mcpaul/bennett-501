@@ -15,6 +15,7 @@ const cases = {
   'bull': 'Bull', 'bullseye': 'Bull', 'outer bull': '25', 'single bull': '25', 'miss miss double 8': 'Miss Miss D8',
   'bust': 'bust', 'no score': 'bust', 'undo': 'undo', 'next': 'enter',
   'correction sixty': 'correct 60', 'make that 85': 'correct 85',
+  "it's 50": 50, 'and 40': null, 'and the 40': null, '50s': null,
   // ignored: not scores, impossible, or chat
   '': null, 'to': null, 'for': null, '181': null, '2051': null, 'treble 21': null, 'treble bull': null,
   'your round mate': null, 'two pints please mate': null, '20 20 20 20': null, 'correction': null,

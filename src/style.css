@@ -224,3 +224,8 @@ footer i { font: 700 1.15rem/24px var(--num); }
 .recent.many { border-spacing: 5px 0; width: calc(100% + 10px); margin-left: -5px; }
 .recent.many td, .recent.many .newest { font-size: .84rem; } .recent.many td div { grid-template-columns: 1fr auto; }
 .recent.many td span { padding-right: 3px; } .recent.many td b { padding: 0 3px; }
+
+.voices { display: grid; gap: 8px; }
+.voices button { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 54px; padding: 0 16px; text-align: left; }
+.voices span { color: var(--dim); font-size: .9rem; }
+.voices [aria-pressed=true] { background: var(--cream); color: var(--ink); } .voices [aria-pressed=true] span { color: #3f5a4c; }

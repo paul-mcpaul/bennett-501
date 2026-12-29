@@ -10,7 +10,7 @@
 const UNITS = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
   ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
 const TENS = { twenty: 20, thirty: 30, forty: 40, fourty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
-const FILLER = new Set(['and', 'a', 'score', 'scored', 'please', 'thats', 'is', 'darts', 'dart', 'points', 'um', 'er']);
+const FILLER = new Set(['and', 'a', 'score', 'scored', 'please', 'thats', 'is', 'darts', 'dart', 'points', 'um', 'er', 'its', 'it', 'was']);
 const MULTIPLIER = { single: 1, double: 2, doubles: 2, treble: 3, trebles: 3, triple: 3, trouble: 3, tremble: 3 };
 // Only trusted next to another score word: on their own they're just chat.
 const SOUNDS_LIKE = { to: 'two', too: 'two', for: 'four', won: 'one', ate: 'eight', tree: 'three', free: 'three', sex: 'six', tan: 'ten' };
@@ -65,8 +65,9 @@ function parseScore(clean, dartMode) {
     .replace(/\b([dts])(\d{1,2})\b/g, (_, m, n) => `${{ d: 'double', t: 'treble', s: 'single' }[m]} ${n}`)
     .replace(/\b(single|double|treble|triple)(\d{1,2})\b/g, '$1 $2')
     .replace(/\bbulls ?eye\b|\bbulls\b/g, 'bull')
-    .split(' ')
-    .filter((w) => !FILLER.has(w));
+    .split(' ');
+  if (words[0] === 'and') return null; // the start was missed: "and forty" may have been 140
+  words = words.filter((w) => !FILLER.has(w));
   if (words.length > 1) words = words.map((w) => SOUNDS_LIKE[w] ?? w);
   // Phones run separate darts together: "20 19 18" can arrive as "201918".
   if (dartMode) words = words.flatMap((w) => (/^((1\d|20|25)){2,3}$/.test(w) ? w.match(/\d\d/g) : w));

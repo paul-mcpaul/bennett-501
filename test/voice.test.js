@@ -23,6 +23,7 @@ class FakeRecognition {
   }
   stop() {
     this.live = false;
+    if (quirk === 'iPhone') return this.end(); // quits on the spot: no final words
     if (quirk === 'stop is ignored') return;
     setTimeout(() => { if (this.last && quirk !== 'no final words') this.result(this.last, true); this.end(); }, 300);
   }
@@ -48,7 +49,7 @@ function setUp(name = '') {
   return { heard, errors, bings, listener };
 }
 
-for (const name of ['', 'second start hangs', 'second start errors', 'stop is ignored', 'no final words']) {
+for (const name of ['', 'iPhone', 'second start hangs', 'second start errors', 'stop is ignored', 'no final words']) {
   test(`every hold gives one score and one bing: ${name || 'normal phone'}`, () => {
     const { heard, errors, bings, listener } = setUp(name);
     for (const score of ['60', '100', '26', '140']) {
@@ -70,10 +71,10 @@ for (const name of ['', 'second start hangs', 'second start errors', 'stop is ig
 test('waits for the final words, not the ones on screen when let go', () => {
   const { heard, listener } = setUp();
   listener.press(); pass(100);
-  speak('46', '40'); listener.release(); pass(100);
+  pass(400); speak('46', '40'); listener.release(); pass(100);
   assert.deepEqual(heard, []);
   assert.equal(listener.state, 'checking');
-  pass(1000);
+  pass(1500);
   assert.deepEqual(heard, ['46']);
 });
 
@@ -82,7 +83,7 @@ test('a pause while holding joins up', () => {
   listener.press(); pass(100);
   const mic = mics[0];
   mic.result('treble 20', true); mic.last = null; pass(20); mic.end(); pass(500);
-  speak('5 1'); listener.release(); pass(1000);
+  speak('5 1'); listener.release(); pass(1500);
   assert.deepEqual(heard, ['treble 20 5 1']);
 });
 
@@ -108,4 +109,32 @@ test('cancel forgets, and a lost finger lift closes by itself', () => {
   listener.press(); pass(100); speak('60'); pass(25000);
   assert.deepEqual(heard, ['60']);
   assert.equal(listener.state, '');
+});
+
+// From voice.log on an iPhone: the words reach the page well after they're said,
+// and stopping the microphone throws away any still on their way.
+for (const [said, before, after] of [
+  ['56', [], [[60, '50'], [310, '56']]],
+  ['180', ['One', '100', '100 and'], [[700, '180']]],
+  ['140', ['100'], [[240, '100 and'], [900, '140']]],
+  ['26', [], [[1300, '20'], [1550, '26']]],
+]) {
+  test(`iPhone: "${said}" is not cut short when words arrive after letting go`, () => {
+    const { heard, listener } = setUp('iPhone');
+    listener.press(); pass(1200);
+    for (const words of before) { speak(words); pass(240); }
+    listener.release();
+    let now = 0;
+    for (const [at, words] of after) { pass(at - now); now = at; speak(words); }
+    pass(3000);
+    assert.deepEqual(heard, [said]);
+    assert.equal(listener.state, '');
+  });
+}
+
+test('iPhone: a score already settled before letting go is entered quickly', () => {
+  const { heard, listener } = setUp('iPhone');
+  listener.press(); pass(100); speak('60'); pass(1000);
+  listener.release(); pass(300);
+  assert.deepEqual(heard, ['60']);
 });

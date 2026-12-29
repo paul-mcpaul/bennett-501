@@ -3,7 +3,8 @@ import splash from './splash.webp';
 import { average, checkout, dartLabel, dartValue, replay, scoreVisit } from './engine.js';
 import { TARGETS, isDead, marksPerRound, replayCricket } from './cricket.js';
 import { parseAlternatives, parseDartCount, tooBig } from './voice-parse.js';
-import { bing, buzz, createListener, hush, readyBing, say, voiceProblem } from './voice.js';
+import { bing, buzz, createListener, hush, onVoices, readyBing, say, voiceProblem, voices } from './voice.js';
+import { describeVoice } from './caller.js';
 import { store } from './store.js';
 
 const app = document.getElementById('app');
@@ -13,9 +14,9 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const nameOf = (names, i) => names[i].trim() || `Player ${i + 1}`;
 
-let screen = 'home'; // home | setup | play | history
+let screen = 'home'; // home | setup | play | history | caller
 let setup = { players: ['', ''], game: 'x01', start: 501, doubleOut: true, legsToWin: 3 };
-let prefs = { mode: 'total', caller: true };
+let prefs = { mode: 'total', caller: true, voice: null, rate: 1 };
 let match = null;
 let state = null;
 let history = [];
@@ -186,7 +187,7 @@ function tell(text, tone, spoken) {
   alarm = null;
   notice = text ? { text, tone } : null;
   render();
-  if (prefs.caller && spoken) say(spoken);
+  if (prefs.caller && spoken) say(spoken, prefs);
 }
 
 // ---------- voice ----------
@@ -287,6 +288,9 @@ const actions = {
   addPlayer: () => { setup.players.push(''); render(); app.querySelectorAll('.names input')[setup.players.length - 1].focus(); },
   removePlayer: (v) => { setup.players.splice(Number(v), 1); render(); },
   history: async () => { history = await store.getHistory(); screen = 'history'; render(); },
+  callerScreen: () => { screen = 'caller'; render(); scrollTo(0, 0); },
+  voice: (v) => { setPref('voice', v); render(); trySound(); },
+  rate: (v) => { setPref('rate', Number(v)); render(); trySound(); },
   home: () => goHome(),
   leave: () => { leaving = true; render(); },
   stay: () => { leaving = false; render(); },
@@ -315,6 +319,8 @@ const actions = {
   mode: (v) => { if (prefs.mode !== v) { clearEntry(); setPref('mode', v); } render(); },
   caller: () => { setPref('caller', !prefs.caller); if (!prefs.caller) hush(); render(); },
 };
+
+const trySound = () => say('180! Paul, you require 121.'.replace('Paul', nameOf(setup.players, 0)), prefs);
 
 function goHome() {
   screen = 'home'; // first: stopping the microphone redraws the screen
@@ -385,7 +391,7 @@ function homeScreen() {
     <h1 class="title">Bennett 501</h1>
     ${resumable ? `<button class="resume" data-do="resume"><b>Carry on: ${gameName(match.config)}</b><span>${state.players.map((p) => `${esc(p.name)} ${isCricket() ? p.score : p.left}`).join(' · ')}</span></button>` : ''}
     <div class="games">${GAMES.map(([game, line]) => `<button data-do="game" data-v="${game}"><b>${game === 'cricket' ? 'Cricket' : game}</b><span>${line}</span></button>`).join('')}</div>
-    <button class="plain" data-do="history">Past matches</button>
+    <div class="pair"><button class="plain" data-do="history">Past matches</button><button class="plain" data-do="callerScreen">Caller’s voice</button></div>
   </div>`;
 }
 
@@ -407,6 +413,21 @@ function setupScreen() {
     <div class="foot"><button class="primary" data-do="start">Game on</button></div>
   </div>`;
 }
+
+function callerScreen() {
+  const list = voices();
+  const chosen = list.find((v) => v.voiceURI === prefs.voice) ?? list[0];
+  return `<div class="page"><header class="bar"><button class="icon" data-do="home" aria-label="Back">${ICON.back}</button><h1>Caller’s voice</h1></header>
+    <section><h2>Speed</h2><div class="choice">${[[0.85, 'Steady'], [1, 'Normal'], [1.15, 'Quick']].map(([rate, label]) =>
+      `<button data-do="rate" data-v="${rate}" aria-pressed="${prefs.rate === rate}">${label}</button>`).join('')}</div></section>
+    <section><h2>Tap a voice to hear it</h2>${list.length ? `<div class="voices">${list.map((v) => {
+      const { name, detail } = describeVoice(v);
+      return `<button data-do="voice" data-v="${esc(v.voiceURI)}" aria-pressed="${v === chosen}"><b>${esc(name)}</b><span>${detail}</span></button>`;
+    }).join('')}</div>` : '<p class="empty">This phone hasn’t offered any English voices.</p>'}</section>
+    <p class="rules">These are the voices on this phone. On an iPhone you can download better ones in Settings, Accessibility, under the spoken content or read and speak section; whether Safari then offers them depends on the iPhone.</p>
+  </div>`;
+}
+onVoices(() => { if (screen === 'caller') render(); });
 
 function historyScreen() {
   return `<div class="page"><header class="bar"><button class="icon" data-do="home" aria-label="Back">${ICON.back}</button><h1>Past matches</h1></header>
@@ -540,7 +561,7 @@ const finishPad = () => {
 };
 
 function render() {
-  app.innerHTML = screen === 'play' ? (state.winner !== null ? wonScreen() : playScreen()) : ({ home: homeScreen, setup: setupScreen, history: historyScreen })[screen]();
+  app.innerHTML = screen === 'play' ? (state.winner !== null ? wonScreen() : playScreen()) : ({ home: homeScreen, setup: setupScreen, history: historyScreen, caller: callerScreen })[screen]();
 }
 
 const saved = await store.getSettings();
