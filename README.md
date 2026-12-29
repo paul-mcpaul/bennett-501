@@ -1,4 +1,4 @@
-# Bennett 501
+# Frankies 501
 
 A phone-first darts scorer for 301, 501, 701 and Cricket, with big touch keys and voice entry.
 

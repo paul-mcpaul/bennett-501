@@ -1,6 +1,6 @@
 {
   "appId": "io.github.paulmcpaul.bennett501",
-  "appName": "Bennett 501",
+  "appName": "Frankies 501",
   "webDir": "dist",
   "ios": { "contentInset": "never", "backgroundColor": "#083322" }
 }

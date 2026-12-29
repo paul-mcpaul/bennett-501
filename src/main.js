@@ -393,7 +393,7 @@ function homeScreen() {
   const resumable = match && state && state.winner === null;
   return `<div class="page home">
     <img class="splash" src="${splash}" alt="" width="1080" height="1440">
-    <h1 class="title">Bennett 501</h1>
+    <h1 class="title">Frankies 501</h1>
     ${resumable ? `<button class="resume" data-do="resume"><b>Carry on: ${gameName(match.config)}</b><span>${state.players.map((p) => `${esc(p.name)} ${isCricket() ? p.score : p.left}`).join(' · ')}</span></button>` : ''}
     <div class="games">${GAMES.map(([game, line]) => `<button data-do="game" data-v="${game}"><b>${game === 'cricket' ? 'Cricket' : game}</b><span>${line}</span></button>`).join('')}</div>
     <div class="pair"><button class="plain" data-do="history">Past matches</button><small class="version">v${version}</small><button class="plain" data-do="callerScreen">Caller’s voice</button></div>

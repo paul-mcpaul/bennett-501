@@ -183,7 +183,7 @@ footer i { font: 700 1.15rem/24px var(--num); }
 .home { position: relative; justify-content: flex-end; gap: 14px; }
 .splash { position: absolute; z-index: -1; top: 0; left: 0; width: 100%; height: auto; pointer-events: none; user-select: none; -webkit-user-select: none;
   -webkit-mask-image: linear-gradient(#000 52%, transparent 96%); mask-image: linear-gradient(#000 52%, transparent 96%); }
-.home .title { font-size: clamp(2.6rem, 13.2vw, 4.3rem); text-align: center; white-space: nowrap; margin: 0 -20px; padding: 22px 0 8px;
+.home .title { font-size: clamp(2.2rem, 12vw, 3.9rem); text-align: center; white-space: nowrap; margin: 0 -20px; padding: 22px 0 8px;
   background: linear-gradient(transparent, #04160ed9 45%, #04160ed9 75%, transparent); }
 .games { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .games button { min-height: clamp(84px, 13dvh, 130px); padding: 0 4px; border: 1px solid #ffffff3d; background: linear-gradient(160deg, #1b6545, #0b3324); }

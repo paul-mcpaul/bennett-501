@@ -16,7 +16,7 @@ const LONGEST = 20000; // in case the phone never reports the finger lifting
 const ANSWER_LIMIT = 3000; // the phone itself gives up after 2 seconds
 
 const PROBLEMS = {
-  blocked: 'The microphone is blocked. Allow Microphone and Speech Recognition for Bennett 501 in the iPhone’s Settings.',
+  blocked: 'The microphone is blocked. Allow Microphone and Speech Recognition for Frankies 501 in the iPhone’s Settings.',
   unavailable: 'Speech recognition isn’t available right now. Try again in a moment.',
 };
 
