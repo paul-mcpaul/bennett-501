@@ -23,6 +23,7 @@ const voiceLog = () => ({
 // `npm run phone` serves over https on the local network: phones only allow
 // the microphone on a secure page, so plain http would lose voice entry.
 export default defineConfig(({ mode }) => ({
+  base: './', // works at any address, including GitHub Pages' /bennett-501/
   plugins: mode === 'phone' ? [basicSsl(), voiceLog()] : [],
   server: { port: mode === 'phone' ? 3101 : 3100, strictPort: true },
 }));

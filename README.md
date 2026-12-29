@@ -52,8 +52,9 @@ voice and speed; until then it uses the best British one the phone offers.
 - `src/store.js`: saving, in this phone's browser for now. Replace this file to move matches to AWS.
 - `src/main.js`, `src/style.css`: the screens.
 
-## AWS Amplify, later
+## Hosting
 
-`amplify.yml` is ready for Amplify Hosting: connect the repository and it tests,
-builds and publishes the site. There is no AWS backend yet; one is only needed
-for sign-in, shared matches or history across phones.
+`.github/workflows/pages.yml` tests, builds and publishes to GitHub Pages on
+every push to `main`. `amplify.yml` does the same on AWS Amplify Hosting, if
+that's ever wanted. There's no backend: one is only needed for sign-in, shared
+matches or history across phones.
