@@ -229,3 +229,7 @@ footer i { font: 700 1.15rem/24px var(--num); }
 .voices button { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 54px; padding: 0 16px; text-align: left; }
 .voices span { color: var(--dim); font-size: .9rem; }
 .voices [aria-pressed=true] { background: var(--cream); color: var(--ink); } .voices [aria-pressed=true] span { color: #3f5a4c; }
+
+/* Whose score is being entered: drawn over the card's edge, so nothing moves as the turn changes */
+.card.now { outline: 5px solid #ff2e1f; outline-offset: -2px; box-shadow: 0 0 18px #ff2e1f99; position: relative; z-index: 1; }
+.n4 .card.now, .n5 .card.now, .n6 .card.now { outline-width: 4px; }
