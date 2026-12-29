@@ -23,6 +23,7 @@ public class BennettVoicePlugin: CAPPlugin, CAPBridgedPlugin {
 
     override public func load() {
         ears.onWords = { [weak self] texts in self?.notifyListeners("words", data: ["texts": texts]) }
+        ears.warmUp()
         ears.onLost = { [weak self] in self?.notifyListeners("lost", data: [:]) }
         try? AVAudioSession.sharedInstance().setCategory(.playback, options: [.mixWithOthers])
         // A new voice downloaded in Settings shows up without restarting the app.

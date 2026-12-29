@@ -1,5 +1,8 @@
 import AVFoundation
+import os
 import Speech
+
+private let log = Logger(subsystem: "bennett501", category: "voice")
 
 /// Push to talk. Listens from open() to close(), told which words to expect,
 /// and hands back every guess for what was said, best first.
@@ -20,7 +23,14 @@ final class Ears {
     private var task: SFSpeechRecognitionTask?
     private var guesses: [String] = []
     private var finish: (([String]) -> Void)?
+    private var onPhone = true // false once recognition on the phone itself has failed: use Apple's online one
     private var turn = 0 // which hold this is: late news from an earlier one is ignored
+
+    /// Loads recognition ahead of the first hold, if it's already allowed: that can take seconds.
+    func warmUp() {
+        guard SFSpeechRecognizer.authorizationStatus() == .authorized, let recognizer else { return }
+        DispatchQueue.global(qos: .utility).async { _ = recognizer.supportsOnDeviceRecognition }
+    }
 
     /// Asks for permission the first time, then opens the microphone.
     func open(expecting words: [String], done: @escaping (Problem?) -> Void) {
@@ -45,7 +55,7 @@ final class Ears {
         request.shouldReportPartialResults = true
         request.taskHint = .dictation
         request.contextualStrings = Array(words.prefix(100)) // Apple's limit
-        request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
+        request.requiresOnDeviceRecognition = onPhone && recognizer.supportsOnDeviceRecognition
         do {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playAndRecord, mode: .measurement, options: [.defaultToSpeaker, .duckOthers])
@@ -62,6 +72,8 @@ final class Ears {
         }
         self.request = request
         guesses = []
+        let opened = Date()
+        log.notice("open, \(request.requiresOnDeviceRecognition ? "on the phone" : "online", privacy: .public)")
         task = recognizer.recognitionTask(with: request) { [weak self] result, error in
             DispatchQueue.main.async {
                 guard let self, self.turn == mine else { return }
@@ -73,6 +85,12 @@ final class Ears {
                     }
                 }
                 guard error != nil || result?.isFinal == true else { return }
+                if let error = error as NSError? {
+                    log.error("ended: \(error.domain, privacy: .public) \(error.code) \(error.localizedDescription, privacy: .public)")
+                    // The phone can offer its own recognition without having the files for it.
+                    if request.requiresOnDeviceRecognition, self.guesses.isEmpty,
+                       error.domain == "kLSRErrorDomain" || Date().timeIntervalSince(opened) < 0.5 { self.onPhone = false }
+                }
                 if self.finish != nil { self.settle() } else { self.lost() }
             }
         }

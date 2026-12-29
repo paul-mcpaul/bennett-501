@@ -5,3 +5,4 @@ dist/
 .amplify/
 amplify_outputs.json
 voice.log
+.swiftpm/
