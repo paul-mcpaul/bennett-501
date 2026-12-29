@@ -71,6 +71,11 @@ open `ios/App/App.xcodeproj` in Xcode (27 or newer) and run it.
 `npm run iphone` does all of that and installs it on an iPhone plugged into this
 Mac. With a free Apple ID it needs doing again every 7 days.
 
+## Link-sharing picture
+
+`public/share.jpg` is what shows when the link is shared. Change
+`design/share.html`, then `npm run share` (needs Chrome) to remake it.
+
 ## Hosting
 
 `.github/workflows/pages.yml` tests, builds and publishes to GitHub Pages on
