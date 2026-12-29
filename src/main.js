@@ -1,4 +1,5 @@
 import '@fontsource/bitcount-grid-single-ink/400.css';
+import splash from './splash.webp';
 import { average, checkout, dartLabel, dartValue, replay, scoreVisit } from './engine.js';
 import { TARGETS, isDead, marksPerRound, replayCricket } from './cricket.js';
 import { parseAlternatives, parseDartCount, tooBig } from './voice-parse.js';
@@ -382,7 +383,8 @@ const GAMES = [[301, 'The quick one'], [501, 'The classic'], [701, 'The long one
 function homeScreen() {
   const resumable = match && state && state.winner === null;
   return `<div class="page home">
-    <h1 class="title">Bennett <span>501</span></h1>
+    <img class="splash" src="${splash}" alt="" width="1080" height="1440">
+    <h1 class="title">Bennett 501</h1>
     ${resumable ? `<button class="resume" data-do="resume"><b>Carry on: ${gameName(match.config)}</b><span>${state.players.map((p) => `${esc(p.name)} ${isCricket() ? p.score : p.left}`).join(' · ')}</span></button>` : ''}
     <div class="games">${GAMES.map(([game, line]) => `<button data-do="game" data-v="${game}"><b>${game === 'cricket' ? 'Cricket' : game}</b><span>${line}</span></button>`).join('')}</div>
     <button class="plain" data-do="history">Past matches</button>

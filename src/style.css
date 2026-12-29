@@ -9,7 +9,7 @@
 html { background: var(--ink); color: var(--cream); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
 body { overscroll-behavior: none; }
 /* Behind everything: the green gradient, then a white grid fading out from the top. */
-body::before, body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+body::before, body::after { content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none; }
 body::before { background: linear-gradient(165deg, #0f6040 0%, #083322 45%, #03130c 100%); }
 body::after {
   background: linear-gradient(#ffffff38 1px, transparent 1px) 0 -1px / 32px 32px, linear-gradient(90deg, #ffffff38 1px, transparent 1px) -1px 0 / 32px 32px;
@@ -182,19 +182,23 @@ footer i { font: 700 1.15rem/24px var(--num); }
 .heads span { overflow: hidden; } .heads .now { color: var(--cream); font-weight: 700; } .heads i { font-style: normal; }
 @media (max-height: 600px) { .cricket { flex-basis: 280px; } .points small { display: none; } .points .card strong { font-size: 1.6rem; } }
 
-/* Splash */
-.home { gap: 26px; }
-.home .title { margin: auto 0; padding: 12px 0; text-align: center; }
-.home .title span { display: block; font-size: 1.75em; }
-.games { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.games button { min-height: clamp(96px, 17dvh, 150px); border: 1px solid #ffffff2e; background: linear-gradient(160deg, #1b6545, #0b3324); }
-.games b { display: block; font: 700 2.6rem/1.1 var(--num); }
+/* Splash: the picture fills the top and fades into the green; everything else sits below the face */
+.home { position: relative; justify-content: flex-end; gap: 14px; }
+.splash { position: absolute; z-index: -1; top: 0; left: 0; width: 100%; height: auto; pointer-events: none; user-select: none; -webkit-user-select: none;
+  -webkit-mask-image: linear-gradient(#000 52%, transparent 96%); mask-image: linear-gradient(#000 52%, transparent 96%); }
+.home .title { font-size: clamp(2.6rem, 13.2vw, 4.3rem); text-align: center; white-space: nowrap; margin: 0 -20px; padding: 22px 0 8px;
+  background: linear-gradient(transparent, #04160ed9 45%, #04160ed9 75%, transparent); }
+.games { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.games button { min-height: clamp(84px, 13dvh, 130px); padding: 0 4px; border: 1px solid #ffffff3d; background: linear-gradient(160deg, #1b6545, #0b3324); }
+.games b { display: block; font: 700 2.3rem/1.1 var(--num); }
 .games span { color: var(--dim); font-size: .9rem; }
 .home .resume { border: 1px solid var(--bright); }
 .home .plain { font-size: 1.05rem; }
-@media (max-height: 640px) {
-  .home { gap: 12px; }
-  .home .title { font-size: 3.2rem; padding: 4px 0; }
-  .home .title span { font-size: 1.4em; }
-  .games { gap: 10px; } .games button { min-height: 84px; }
+/* Short screens: one row of games, so the face stays clear */
+@media (max-height: 720px) {
+  .home { gap: 10px; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  .games { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .games button { min-height: 72px; } .games span { display: none; }
+  .games b { font-size: clamp(1.3rem, 6.2vw, 1.9rem); }
 }
+@media (min-width: 521px) { .splash { border-radius: 0 0 20px 20px; } }
