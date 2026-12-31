@@ -1,5 +1,6 @@
 import '@fontsource/bitcount-grid-single-ink/400.css';
 import splash from './splash.webp';
+import pub from './pub.mp3';
 import { version } from '../version.json';
 import { average, checkout, dartLabel, dartValue, pickTurn, replay, scoreVisit } from './engine.js';
 import { TARGETS, isDead, marksPerRound, replayCricket } from './cricket.js';
@@ -378,12 +379,37 @@ app.addEventListener('click', (e) => {
 app.addEventListener('input', (e) => {
   if (e.target.dataset.player) setup.players[Number(e.target.dataset.player)] = e.target.value;
 });
+// Hidden: hold the portrait for four seconds.
+const HOLD = 4000;
+let landlady = null;
+let holdTimer;
+let owed = false; // held long enough, but the phone wouldn't play it until the finger lifted
+app.addEventListener('pointerdown', (e) => {
+  if (!e.target.closest('.portrait') || !e.isPrimary || e.button !== 0) return;
+  landlady ??= new Audio(pub);
+  landlady.load(); // ready by the time it's wanted
+  clearTimeout(holdTimer);
+  owed = false;
+  holdTimer = setTimeout(() => {
+    hush();
+    vibrate('tap');
+    landlady.play().catch(() => { owed = true; });
+  }, HOLD);
+});
+for (const type of ['pointerup', 'pointercancel', 'blur']) {
+  window.addEventListener(type, () => {
+    clearTimeout(holdTimer);
+    if (owed && type === 'pointerup') landlady.play().catch(() => {});
+    owed = false;
+  });
+}
+
 app.addEventListener('pointerdown', (e) => {
   const mic = e.target.closest('.mic');
   if (mic && e.button === 0) pressMic(mic);
 });
 for (const type of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(type, releaseMic);
-app.addEventListener('contextmenu', (e) => { if (e.target.closest('.mic')) e.preventDefault(); }); // Android's long press
+app.addEventListener('contextmenu', (e) => { if (e.target.closest('.mic, .portrait')) e.preventDefault(); }); // Android's long press
 app.addEventListener('keydown', (e) => {
   if (e.target.closest('.mic') && [' ', 'Enter'].includes(e.key)) { e.preventDefault(); if (!e.repeat) pressMic(e.target.closest('.mic')); }
 });
@@ -427,6 +453,7 @@ function homeScreen() {
   const resumable = match && state && state.winner === null;
   return `<div class="page home">
     <img class="splash" src="${splash}" alt="" width="1080" height="1440">
+    <div class="portrait"></div>
     <h1 class="title">Frankies 501</h1>
     ${resumable ? `<button class="resume" data-do="resume"><b>Carry on: ${gameName(match.config)}</b><span>${state.players.map((p) => `${esc(p.name)} ${isCricket() ? p.score : p.left}`).join(' · ')}</span></button>` : ''}
     <div class="games">${GAMES.map(([game, line]) => `<button data-do="game" data-v="${game}"><b>${game === 'cricket' ? 'Cricket' : game}</b><span>${line}</span></button>`).join('')}</div>

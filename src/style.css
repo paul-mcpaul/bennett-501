@@ -254,3 +254,6 @@ button.card.now { color: var(--ink); }
 .legal h2 { font-size: 1.2rem; }
 .legal p + p, .legal li + li { margin-top: 10px; }
 .legal ul { margin: 0; padding-left: 1.2em; }
+
+/* The part of the portrait above the title: holding it does something */
+.portrait { flex: 1; margin: calc(-1 * max(20px, env(safe-area-inset-top))) -20px 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
