@@ -1,7 +1,7 @@
 import '@fontsource/bitcount-grid-single-ink/400.css';
 import splash from './splash.webp';
 import { version } from '../version.json';
-import { average, checkout, dartLabel, dartValue, replay, scoreVisit } from './engine.js';
+import { average, checkout, dartLabel, dartValue, pickTurn, replay, scoreVisit } from './engine.js';
 import { TARGETS, isDead, marksPerRound, replayCricket } from './cricket.js';
 import { parseAlternatives, parseDartCount, tooBig } from './voice-parse.js';
 import { bing, buzz, createListener, hush, onVoices, readyBing, say, vibrate, voiceProblem, voices } from './voice.js';
@@ -158,6 +158,23 @@ function addDarts(more) {
   render();
 }
 
+// A tap on someone's score makes it their turn. What's been entered so far moves with it, if it can.
+function pickPlayer(index) {
+  if (index === state.turn || state.winner !== null) return;
+  listener.cancel();
+  match.visits = pickTurn(match.visits, index, (visits) => replayMatch({ ...match, visits }).turn);
+  state = replayMatch(match);
+  finishing = null;
+  if (darts.length) {
+    const r = isCricket() ? { finished: replayCricket(match, darts).wonLeg } : scoreVisit(current().left, match.config.doubleOut, { darts });
+    if (r.error || r.bust || r.finished) darts = [];
+  }
+  keep();
+  vibrate('tap');
+  const { name, left } = current();
+  tell(`${name} to throw`, 'good', `${name}${!isCricket() && checkout(left, match.config.doubleOut) ? `, you require ${left}` : ' to throw'}.`);
+}
+
 function undo() {
   // The score in the message never went in, so there's nothing of it to undo.
   if (alarm) return clearAlarm();
@@ -231,7 +248,10 @@ function run(command) {
   if (state.winner !== null) return render();
   if (command.type === 'correct') {
     const before = [...match.visits];
-    if (finishing === null && !darts.length) match.visits.pop();
+    if (finishing === null && !darts.length) {
+      while (match.visits.at(-1)?.turn !== undefined) match.visits.pop(); // it's the last score that was wrong
+      match.visits.pop();
+    }
     state = replayMatch(match);
     clearEntry();
     run(command.then);
@@ -303,6 +323,7 @@ const actions = {
   addPlayer: () => { setup.players.push(''); render(); app.querySelectorAll('.names input')[setup.players.length - 1].focus(); },
   removePlayer: (v) => { setup.players.splice(Number(v), 1); render(); },
   history: async () => { history = await store.getHistory(); screen = 'history'; render(); },
+  turn: (v) => pickPlayer(Number(v)),
   callerScreen: () => { screen = 'caller'; render(); scrollTo(0, 0); },
   voice: (v) => { setPref('voice', v); render(); trySound(); },
   rate: (v) => { setPref('rate', Number(v)); render(); trySound(); },
@@ -500,8 +521,8 @@ function paintVoice() {
 
 const slots = () => `<div class="slots">${[0, 1, 2].map((i) => `<span class="${darts[i] ? 'in' : ''}">${darts[i] ? dartLabel(darts[i]) : ''}</span>`).join('')}</div>`;
 
-const card = (q, i, score, small) => `<div class="card ${i === state.turn ? 'now' : ''}" ${i === state.turn ? 'aria-current="true"' : ''}>
-  <div class="who"><b>${esc(q.name)}</b><span aria-label="${q.legs} legs">${q.legs}</span></div><strong>${score}</strong><small>${small}</small></div>`;
+const card = (q, i, score, small) => `<button class="card ${i === state.turn ? 'now' : ''}" data-do="turn" data-v="${i}" ${i === state.turn ? 'aria-current="true"' : ''}>
+  <div class="who"><b>${esc(q.name)}</b><span aria-label="${q.legs} legs">${q.legs}</span></div><strong>${score}</strong><small>${small}</small></button>`;
 
 // Each player's last four scores this leg and what each one left, newest at the bottom. With up to
 // three players the columns sit under their cards, so the names aren't repeated.

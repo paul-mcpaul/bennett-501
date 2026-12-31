@@ -43,9 +43,12 @@ export function replayCricket({ config, visits }, pending = []) {
   }));
   const state = { players, turn: 0, leg: 1, winner: null, lastResult: null, wonLeg: false };
 
+  let starter = null; // who threw first this leg
   for (const visit of visits) {
     if (state.winner !== null) break;
+    if (visit.turn !== undefined) { state.turn = visit.turn; continue; } // someone was picked by hand
     const index = state.turn;
+    starter ??= index;
     const p = players[index];
     const result = { player: index, marks: 0, points: 0, finished: false, dartsUsed: 3 };
     for (const [i, dart] of visit.darts.entries()) {
@@ -68,7 +71,8 @@ export function replayCricket({ config, visits }, pending = []) {
       if (p.legs === legsToWin) state.winner = index;
       else {
         state.leg++;
-        state.turn = (state.leg - 1) % players.length; // the throw alternates by leg
+        state.turn = (starter + 1) % players.length; // the throw alternates by leg
+        starter = null;
         for (const q of players) Object.assign(q, { score: 0, marks: freshMarks(), legDarts: 0, last: null });
       }
     }

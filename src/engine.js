@@ -95,6 +95,15 @@ export function scoreVisit(left, doubleOut, visit) {
   return { scored: total, left: rest, bust: false, finished: false, dartsUsed: 3 };
 }
 
+/**
+ * The visits after picking who throws next by hand, kept as { turn } among the
+ * scores so undo takes it back. Picking again replaces it.
+ */
+export function pickTurn(visits, turn, turnOf) {
+  const scores = visits.at(-1)?.turn !== undefined ? visits.slice(0, -1) : visits;
+  return turnOf(scores) === turn ? scores : [...scores, { turn }];
+}
+
 /** Works out the whole state of a match from its settings and visits. */
 export function replay({ config, visits }) {
   const { start, doubleOut, legsToWin, players: names } = config;
@@ -104,9 +113,12 @@ export function replay({ config, visits }) {
   }));
   const state = { players, turn: 0, leg: 1, winner: null, lastResult: null };
 
+  let starter = null; // who threw first this leg
   for (const visit of visits) {
     if (state.winner !== null) break;
+    if (visit.turn !== undefined) { state.turn = visit.turn; continue; } // someone was picked by hand
     const index = state.turn;
+    starter ??= index;
     const p = players[index];
     const result = scoreVisit(p.left, doubleOut, visit);
     if (result.error) throw new Error(result.error);
@@ -132,7 +144,8 @@ export function replay({ config, visits }) {
       if (p.legs === legsToWin) state.winner = index;
       else {
         state.leg++;
-        state.turn = (state.leg - 1) % players.length; // the throw alternates by leg
+        state.turn = (starter + 1) % players.length; // the throw alternates by leg
+        starter = null;
         for (const q of players) Object.assign(q, { left: start, legDarts: 0, last: null, recent: [] });
       }
     }
