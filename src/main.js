@@ -16,7 +16,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const nameOf = (names, i) => names[i].trim() || `Player ${i + 1}`;
 
-let screen = 'home'; // home | setup | play | history | caller
+let screen = 'home'; // home | setup | play | history | caller | about
 let setup = { players: ['', ''], game: 'x01', start: 501, doubleOut: true, legsToWin: 3 };
 let prefs = { mode: 'total', caller: true, voice: null, rate: 1 };
 let match = null;
@@ -324,6 +324,7 @@ const actions = {
   removePlayer: (v) => { setup.players.splice(Number(v), 1); render(); },
   history: async () => { history = await store.getHistory(); screen = 'history'; render(); },
   turn: (v) => pickPlayer(Number(v)),
+  about: () => { screen = 'about'; render(); scrollTo(0, 0); },
   callerScreen: () => { screen = 'caller'; render(); scrollTo(0, 0); },
   voice: (v) => { setPref('voice', v); render(); trySound(); },
   rate: (v) => { setPref('rate', Number(v)); render(); trySound(); },
@@ -430,6 +431,7 @@ function homeScreen() {
     ${resumable ? `<button class="resume" data-do="resume"><b>Carry on: ${gameName(match.config)}</b><span>${state.players.map((p) => `${esc(p.name)} ${isCricket() ? p.score : p.left}`).join(' · ')}</span></button>` : ''}
     <div class="games">${GAMES.map(([game, line]) => `<button data-do="game" data-v="${game}"><b>${game === 'cricket' ? 'Cricket' : game}</b><span>${line}</span></button>`).join('')}</div>
     <div class="pair"><button class="plain" data-do="history">Past matches</button><small class="version">v${version}</small><button class="plain" data-do="callerScreen">Caller’s voice</button></div>
+    <button class="plain fine" data-do="about">Privacy and disclaimer</button>
   </div>`;
 }
 
@@ -450,6 +452,29 @@ function setupScreen() {
       <button data-do="legs" data-v="1" aria-label="More legs" ${setup.legsToWin === 15 ? 'disabled' : ''}>+</button></div></section>
     <div class="foot"><button class="primary" data-do="start">Game on</button></div>
   </div>`;
+}
+
+// Keep this true: if the app ever stores or sends anything new, say so here and change the date.
+function aboutScreen() {
+  return `<div class="page"><header class="bar"><button class="icon" data-do="home" aria-label="Back">${ICON.back}</button><h1>Privacy and disclaimer</h1></header>
+    <div class="legal">
+    <section><h2>Who it’s for</h2>
+      <p>Frankies 501 is a private, non-commercial app, for use only by Frankie and Frankie’s guests. If you’ve come across it some other way, please don’t use it.</p></section>
+    <section><h2>Privacy</h2>
+      <ul>
+      <li><b>Names, scores and settings</b> are saved only on this device. They aren’t sent to us or shared with anyone, though the device’s own backups may include them.</li>
+      <li><b>Voice entry</b> uses the microphone only while you hold the button, and for a moment after you let go. ${phone ? 'Your iPhone turns speech into text itself where it can. Otherwise Apple does it, under Apple’s privacy policy.'
+        : 'Your browser turns speech into text, and may send the sound to its maker, such as Apple or Google, under their privacy policy.'} The app doesn’t keep recordings. You can always type scores instead.</li>
+      <li><b>No tracking:</b> there are no accounts, adverts, analytics or cookies.</li>
+      ${phone ? '' : '<li><b>Hosting:</b> the website is hosted by GitHub, which may log visitors’ internet (IP) addresses, under its own privacy policy.</li>'}
+      <li><b>To delete everything,</b> ${phone ? 'delete the app from this iPhone.' : 'clear this website’s data in your browser’s settings.'}</li>
+      </ul></section>
+    <section><h2>Disclaimer</h2>
+      <p>The app is free and provided “as is”, with no warranty of any kind, express or implied. That includes any warranty that it’s accurate, reliable, always available or fit for a particular purpose.</p>
+      <p>You use it at your own risk. As far as the law allows, whoever made or shared it isn’t responsible for any loss, damage, injury or dispute arising from its use, including wrong scores, lost matches or bets. Nothing here limits any responsibility that the law doesn’t allow to be limited.</p>
+      <p>Darts are sharp. Play safely, and keep children and bystanders clear of the board.</p>
+      <p>The app isn’t connected with or endorsed by any darts organisation, or by Apple, Google or GitHub.</p></section>
+    <p class="rules">Last updated 31 December 2026</p></div></div>`;
 }
 
 function callerScreen() {
@@ -601,7 +626,7 @@ const finishPad = () => {
 };
 
 function render() {
-  app.innerHTML = screen === 'play' ? (state.winner !== null ? wonScreen() : playScreen()) : ({ home: homeScreen, setup: setupScreen, history: historyScreen, caller: callerScreen })[screen]();
+  app.innerHTML = screen === 'play' ? (state.winner !== null ? wonScreen() : playScreen()) : ({ home: homeScreen, setup: setupScreen, history: historyScreen, caller: callerScreen, about: aboutScreen })[screen]();
 }
 
 const saved = await store.getSettings();

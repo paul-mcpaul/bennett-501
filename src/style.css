@@ -246,3 +246,11 @@ footer i { font: 700 1.15rem/24px var(--num); }
 @media (max-height: 600px) { .alarm.won-leg { gap: 5px; padding: 10px; } .won-leg b { font-size: 2.3rem; } .won-leg .next { margin-top: 4px; padding-top: 8px; } }
 button.card { align-items: stretch; text-align: left; color: inherit; font-weight: inherit; border: 0; }
 button.card.now { color: var(--ink); }
+
+/* Privacy and disclaimer */
+.home .fine { font-size: .85rem; color: var(--dim); min-height: 36px; margin-top: -12px; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-height: 720px) { .home .fine { margin-top: -10px; } }
+.legal { display: grid; gap: 22px; line-height: 1.5; padding-bottom: 20px; }
+.legal h2 { font-size: 1.2rem; }
+.legal p + p, .legal li + li { margin-top: 10px; }
+.legal ul { margin: 0; padding-left: 1.2em; }
